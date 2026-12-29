@@ -4,11 +4,13 @@ A template for a private family wiki. Conduct ancestry research with an AI agent
 
 It comes with mocked data: an invented family (the Lindqvists and the Kilbrides) so you can see it working before you add your own.
 
+**[See the demo](https://familywiki.samrichards.dev)**, the website you get, with the invented family in it.
+
 > **Make your own private copy; do not fork.** A fork of a public repository is public, and yours is going to hold your family. [Start](#start) shows how.
 
 ## Why
 
-What a family knows about itself is usually scattered: photographs in a box, a tree on someone's account, a few saved records, and stories that only the oldest relatives can tell. It is hard to explore, hard to check, and easy to lose.
+What a family knows about itself is usually scattered: photographs in a box, a family tree in one relative's Ancestry account, a few saved records, and stories that only the oldest relatives can tell. It is hard to explore, hard to check, and easy to lose.
 
 This puts it in one place that you own. Use it to:
 
@@ -24,6 +26,24 @@ This puts it in one place that you own. Use it to:
 - **A checker** that runs before every commit: links that go nowhere, dates that cannot be true, facts with no source, raw files that were altered.
 - **Instructions and skills for the agent** ([AGENTS.md](./AGENTS.md), `.claude/skills/`): how to research someone, file a find, write up a call with a relative and check the whole for mistakes.
 - **A research method** ([docs/research-playbook.md](./docs/research-playbook.md)): what to look for, in what order, and how to be sure it is the right person.
+
+## Where it looks
+
+> **Best for families in the United States, for now.** The method works anywhere, but it was worked out on a family whose records are mostly American, so the sources and tips it names are mostly American too. The guide has [places to begin in other countries](./docs/research-playbook.md#outside-the-united-states), which are less tested.
+
+These gave the most, and all of them are free:
+
+| Resource | Best for | To open it |
+| --- | --- | --- |
+| [Internet Archive](https://archive.org) | Family and town histories, directories, yearbooks, alumni magazines and old newspapers. The most useful of all | Open to anyone; a free account to borrow newer books |
+| [FamilySearch](https://www.familysearch.org) | Census sheets, births, marriages and deaths, passport applications and draft cards | A free account |
+| [Find a Grave](https://www.findagrave.com) | Gravestones, and obituaries that relatives have posted. A lead to check, since volunteers type the details | Your browser; it turns scripts away |
+| [Fulton History](https://fultonhistory.com) | Old newspapers, strongest for New York State | Open to anyone |
+| [1950 census](https://1950census.archives.gov) | The National Archives' own copy, which finds people that FamilySearch's index misses | Open to anyone |
+
+**Let the agent use your browser.** Some of these sites need you to be signed in, or refuse anything but a real browser. Create the free accounts and sign in yourself in Chrome; then, with the [Claude in Chrome](https://claude.com/chrome) extension, the agent can search and read those sites there. You do not need to give it a password.
+
+You need no paid subscription to begin. [The research guide](./docs/research-playbook.md) says what to look for and how to reach these and other sites, including paid ones such as Ancestry, which many public libraries let you use for free.
 
 ## Start
 
