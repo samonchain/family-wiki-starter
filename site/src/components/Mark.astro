@@ -1,0 +1,12 @@
+---
+import { SHORT_NAME } from '../lib/family';
+// The site's mark, the red ampersand on paper, as the icon of the browser tab and of a phone's home screen. The
+// files are drawn by scripts/make-icons.mjs. The site sits behind a sign-in, so the manifest is asked for with the
+// reader's sign-in or the phone would be handed the sign-in page in its place.
+---
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" crossorigin="use-credentials" />
+<meta name="apple-mobile-web-app-title" content={SHORT_NAME} />
+<meta name="theme-color" content="#f3ecdd" />

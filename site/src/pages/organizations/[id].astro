@@ -1,0 +1,51 @@
+---
+// A firm, school, church or club: what it was, who of the family was in it and as what, and what the scrapbook holds.
+import Base from '../../layouts/Base.astro';
+import Glance from '../../components/Glance.astro';
+import PageHead from '../../components/PageHead.astro';
+import PeopleList from '../../components/PeopleList.astro';
+import Shots from '../../components/Shots.astro';
+import { bodyOf, captureTitle, graph } from '../../lib/graph';
+export async function getStaticPaths() {
+  const g = await graph();
+  return g.organizations.map((e: any) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props;
+const g = await graph();
+const d = e.data;
+const place = g.place[d.place];
+const people = g.named(d.people), pictures = g.shownIn(e);
+const sources = [...new Set([...(d.sources ?? []), ...g.linked(e, 'sources')])].map((id: any) => g.source[id]).filter(Boolean);
+---
+<Base title={d.name}>
+  <PageHead kicker={d.kind ?? 'Organization'} title={d.name} trail={[['Explore', '/explore'], ['The research', '/research'], ['Firms and schools', '/research#orgs']]}>
+    {place && <p class="rg-flede"><a href={`/places/${d.place}`}>{place.data.name}</a></p>}
+  </PageHead>
+
+  <section class="rg-sec rg-band">
+    <div class="rg-in rg-spread">
+      <article class="rg-body" set:html={bodyOf(e)} />
+      <Glance rows={[['Status', d.status], ['Sources', sources.map((s: any) => ({ text: s.data.name ?? captureTitle(s), href: `/sources/${s.id}` }))]]} />
+    </div>
+  </section>
+
+  {people.length > 0 && (
+    <section class="rg-sec">
+      <div class="rg-in">
+        <p class="kicker">The people</p>
+        <h2 class="rg-sec-h">Who of the family was in it</h2>
+        <PeopleList people={people} />
+      </div>
+    </section>
+  )}
+
+  {pictures.length > 0 && (
+    <section class="rg-sec rg-band">
+      <div class="rg-in">
+        <p class="kicker">From the scrapbook</p>
+        <h2 class="rg-sec-h">Pictures and papers</h2>
+        <Shots items={pictures} />
+      </div>
+    </section>
+  )}
+</Base>

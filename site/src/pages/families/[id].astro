@@ -1,0 +1,185 @@
+---
+// A family's page. A head that says what the family is at a glance (its summary, four numbers, its faces), a bar
+// to jump between sections, then the sections in order: the story, folded after its opening; the family tree; on a
+// side's page the families that married into it; a map of its places; its people a generation at a time; what
+// happened, in order; and pictures from the scrapbook. It ends with where to go next. Everything is drawn from
+// the family's own page in the wiki and the people, places, events and media that point at it.
+import FamilyChart from '../../components/FamilyChart.astro';
+import Moments from '../../components/Moments.astro';
+import PageHead from '../../components/PageHead.astro';
+import PeopleList from '../../components/PeopleList.astro';
+import Shots from '../../components/Shots.astro';
+import Base from '../../layouts/Base.astro';
+import Bubbles from '../../components/Bubbles.astro';
+import PlaceMap from '../../components/PlaceMap.astro';
+import { bodyOf, fitName, thumb } from '../../lib/graph';
+import { lineChart } from '../../lib/chart';
+import { plural, SIDES, TWO } from '../../lib/family';
+import { model, within } from '../../lib/viz';
+export async function getStaticPaths() {
+  const m = await model();
+  return m.g.families.map((e: any) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props;
+const m = await model();
+const { g } = m;
+const d = e.data, x = m.family[e.id];
+const isSide = d.kind === 'side';
+// The side a line belongs to. A line that belongs to both has no one side to go back to.
+const side = SIDES.find((s) => s.side === d.side);
+const famHref = (id: string) => `/families/${id}`;
+
+// The story: its opening paragraph shown, the rest folded away until asked for.
+const html = bodyOf(e);
+const first = /^\s*<p>[\s\S]*?<\/p>/.exec(html);
+const opening = first ? first[0] : '', rest = first ? html.slice(first[0].length) : html;
+const minutes = Math.max(1, Math.round((e.body ?? '').split(/\s+/).length / 220));
+
+const gens = [...new Set(x.members.map((p: any) => p.data.generation))].sort((a: any, b: any) => b - a) as number[];
+const label = (n: number) => g.generationLabel(n) || 'Birth dates not found';
+const tree = x.members.length > 1 ? lineChart(g, d.people) : null;
+const kinds = new Set(tree?.segs.map((s) => s.kind));
+const joined = d.families.map((id: string) => m.family[id]).filter(Boolean).sort((a: any, b: any) => b.count - a.count);
+
+const places = d.places.map((id: string) => g.place[id]).filter(Boolean);
+const regionOf = (p: any) => m.regions.find((r: any) => within(r, p.data.coordinates));
+const mapRegion = m.regions.filter((r: any) => places.filter((p: any) => regionOf(p) === r).length >= 2);
+
+const ids = new Set(d.people);
+const events = g.events.filter((ev: any) => ev.data.participants.some((p: string) => ids.has(p))).sort((a: any, b: any) => a.data.date.localeCompare(b.data.date));
+const papers = g.media.filter((md: any) => md.data.people.some((p: string) => ids.has(p)) && thumb(md));
+const order = ['portrait', 'group', 'place', 'letter', 'newspaper', 'gravestone', 'vital-record'];
+const shown = [...papers].sort((a: any, b: any) => (order.indexOf(a.data.kind) + 99) % 99 - (order.indexOf(b.data.kind) + 99) % 99 || (a.data.date ?? '9').localeCompare(b.data.date ?? '9'));
+
+// Where to go next: from a side, the other side; from a line, the side it belongs to and the line after it.
+const lines = isSide || !side ? [] : m.linesOf(d.side);
+const at = lines.findIndex((f: any) => f.f.id === e.id);
+const next = isSide ? (TWO ? m.family[SIDES.find((s) => s.side !== d.side)!.id] : null) : lines.length > 1 ? lines[(at + 1) % lines.length] : null;
+
+// The page's sections in order, those this family has. They take turns on plain paper and a tinted band.
+const sections = [['story', 'Story'], tree && ['tree', 'Tree'], isSide && joined.length && ['families', 'Families'], places.length && ['places', 'Places'], ['people', 'People'], events.length && ['moments', 'Moments'], shown.length && ['scrapbook', 'Scrapbook']].filter(Boolean) as [string, string][];
+const sec = (id: string) => ['rg-sec', { 'rg-band': sections.findIndex(([k]) => k === id) % 2 === 1 }];
+---
+<Base title={d.name}>
+  <PageHead kicker={isSide ? (TWO ? 'One of the two families' : 'The family') : side ? `A family that married into the ${side.label} family` : 'A family that married in'} title={d.name} lede={d.summary} side={d.side}
+    trail={[['Families', '/families'], ...(!isSide && side ? [[`${side.label} family`, famHref(side.id)] as [string, string]] : [])]}
+    stats={[isSide && ['On this side', m.sideTotal(d.side)], [isSide ? 'Of the name' : 'People', x.count], ['Generations', x.generations], x.from && ['Years', `${x.from}–${x.until}`], ['Places', x.places]]}>
+    <Fragment slot="art">
+      {x.faces.length > 0
+        ? <div class:list={['rg-ffaces', `n${Math.min(x.faces.length, 5)}`]}>{x.faces.slice(0, 5).map((f: any) => <a href={`/people/${f.id}`}><img src={f.small} alt={f.p.data.name} /><span>{fitName(f.p, 20)}</span></a>)}</div>
+        : <div class="rg-ffaces rg-ffaces--none"><p>No photograph of this family has been found yet. If you have one, it would be the first.</p></div>}
+    </Fragment>
+  </PageHead>
+
+  <nav class="rg-jump" aria-label="On this page"><div class="rg-in">{sections.map(([id, text]) => <a href={`#${id}`}>{text}</a>)}</div></nav>
+
+  <section class:list={sec('story')} id="story">
+    <div class="rg-in rg-narrow">
+      <p class="kicker">The story</p>
+      {rest.trim() ? <>
+        <article class="rg-prose rg-opening" set:html={opening} />
+        <details class="rg-fold rg-fold--story">
+          <summary><span>Read the whole story</span><i>about {minutes} {minutes === 1 ? 'minute' : 'minutes'}</i></summary>
+          <article class="rg-prose" set:html={opening + rest} />
+        </details>
+      </> : <article class="rg-prose" set:html={opening} />}
+    </div>
+  </section>
+
+  {tree && (
+    <section class:list={sec('tree')} id="tree">
+      <div class="rg-in">
+        <p class="kicker">The tree</p>
+        <h2 class="rg-sec-h">The family tree</h2>
+        <p class="rg-sec-sub">{x.count} people over {x.generations} generations, the youngest on the left and the eldest on the right.</p>
+        <FamilyChart chart={tree} label={`Family tree: ${d.name}, the youngest on the left and the eldest on the right`} />
+        {kinds.has('adoptive') && <p class="rg-key"><span><i></i>Born to</span><span><i class="adopt"></i>Adopted, as the family tells it</span></p>}
+      </div>
+    </section>
+  )}
+
+  {isSide && joined.length > 0 && (
+    <section class:list={sec('families')} id="families">
+      <div class="rg-in">
+        <p class="kicker">Families that married in</p>
+        <h2 class="rg-sec-h">{joined.length} {plural(joined.length, 'family', 'families')} joined the {d.surname} family</h2>
+        <div class="rg-split">
+          <Bubbles only={d.side} />
+          <ul class="rg-lines">
+            {joined.map((j: any) => (
+              <li><a href={famHref(j.f.id)}><b>{j.f.data.name}</b><i>{j.count} {plural(j.count, 'person', 'people')}{j.from && ` · ${j.from}–${j.until}`}</i><span>{j.f.data.summary}</span></a></li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  )}
+
+  {places.length > 0 && (
+    <section class:list={sec('places')} id="places">
+      <div class="rg-in">
+        <p class="kicker">Where they lived</p>
+        <h2 class="rg-sec-h">{places.length} {places.length === 1 ? 'place' : 'places'}</h2>
+        <div class:list={[{ 'rg-split': mapRegion.length > 0 }]}>
+          {mapRegion.length > 0 && <div>{mapRegion.map((r: any) => <PlaceMap region={r.id} only={d.places} labels={6} readout={r === mapRegion[0]} w={560} h={r === m.regions[0] ? 460 : 380} />)}</div>}
+          <details class="rg-fold" open={places.length <= 8}>
+            <summary><span>List the places</span><i>{places.length}</i></summary>
+            <ul class="rg-chips">{places.map((p: any) => <li><a href={`/places/${p.id}`}>{p.data.name}</a></li>)}</ul>
+          </details>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class:list={sec('people')} id="people">
+    <div class="rg-in">
+      <p class="kicker">The people</p>
+      <h2 class="rg-sec-h">{x.count} {plural(x.count, 'person', 'people')}{gens.length > 1 && ', a generation at a time'}</h2>
+      <p class="rg-sec-sub">The eldest first. Tap a generation to open it.</p>
+      {gens.map((n, i) => {
+        const of = x.members.filter((p: any) => p.data.generation === n);
+        return (
+          <details class="rg-gen" open={gens.length <= 3 || i === gens.length - 1}>
+            <summary><span>{label(n)}</span><i>{of.length} {of.length === 1 ? 'person' : 'people'}</i></summary>
+            <PeopleList people={of.map((p: any) => ({ p }))} />
+          </details>
+        );
+      })}
+    </div>
+  </section>
+
+  {events.length > 0 && (
+    <section class:list={sec('moments')} id="moments">
+      <div class="rg-in">
+        <p class="kicker">Moments</p>
+        <h2 class="rg-sec-h">What happened, in order</h2>
+        <Moments events={events} />
+      </div>
+    </section>
+  )}
+
+  {shown.length > 0 && (
+    <section class:list={sec('scrapbook')} id="scrapbook">
+      <div class="rg-in">
+        <p class="kicker">From the scrapbook</p>
+        <h2 class="rg-sec-h">{papers.length} {papers.length === 1 ? 'photograph, clipping or record' : 'photographs, clippings and records'}</h2>
+        <Shots items={shown} />
+      </div>
+    </section>
+  )}
+
+  <nav class="rg-onward" aria-label="Where next">
+    <div class="rg-in">
+      {!isSide && side && <a href={famHref(side.id)}><i>Back to</i><b>The {side.label} family</b></a>}
+      {next && <a href={famHref(next.f.id)}><i>{isSide ? 'The other side' : 'Next family'}</i><b>{next.f.data.name}</b></a>}
+      <a href="/explore"><i>Or</i><b>Explore the whole family</b></a>
+    </div>
+  </nav>
+</Base>
+
+<script>
+  // Opening the whole story puts it in place of its opening lines.
+  for (const fold of document.querySelectorAll<HTMLDetailsElement>('.rg-fold--story')) {
+    fold.addEventListener('toggle', () => fold.parentElement?.classList.toggle('is-open', fold.open));
+  }
+</script>

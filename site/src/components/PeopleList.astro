@@ -1,0 +1,19 @@
+---
+// People as rows: a face, or their initials where the archive has no photograph, then the name, the years and,
+// where there is one, what ties them to the page.
+import { lifespan } from '../lib/graph';
+import { model } from '../lib/viz';
+const { people } = Astro.props as { people: { p: any; note?: string }[] };
+const m = await model();
+---
+<ul class="rg-people">
+  {people.map(({ p, note }) => {
+    const f = m.face(p.id);
+    return (
+      <li><a href={`/people/${p.id}`}>
+        {f ? <img src={f.small} alt="" loading="lazy" /> : <span class="mono" aria-hidden="true">{m.initials(p.data.name)}</span>}
+        <b>{p.data.name}</b><i>{[lifespan(p), note].filter(Boolean).join(' · ')}</i>
+      </a></li>
+    );
+  })}
+</ul>

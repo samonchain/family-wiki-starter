@@ -1,0 +1,32 @@
+---
+// The call to contribute, at the foot of every page, the home page included: what the family knows and no record
+// holds (a date, a story, a photograph) is asked for here, with the counts that show how much is still missing.
+// For now it comes by email to the person who keeps the wiki (family.json, `keeper`). `about` is the page it sits on, so the email
+// opens with that page named in its subject. The button opens in a new tab, so a browser that sends mail from a
+// web page does not take the reader off the wiki; the address is written out in the sentence for anyone who
+// would sooner copy it.
+import { CONTRIBUTE_NOTE, KEEPER, mailto, plural } from '../lib/family';
+import { model } from '../lib/viz';
+const { about } = Astro.props as { about?: string };
+const { g, totals } = await model();
+const yearOnly = g.people.filter((p: any) => !p.data.living && (p.data.born?.date ?? '').length === 4).length;
+const far = totals.people === 0 ? '' : `This is a living wiki, and it is far from complete: only ${totals.withPhoto} of the ${totals.people} ${plural(totals.people, 'person', 'people')} here ${plural(totals.withPhoto, 'has', 'have')} a photograph${yearOnly ? `, and ${yearOnly} ${plural(yearOnly, 'birthday is', 'birthdays are')} known only to the year` : ''}.`;
+const href = mailto(about ? `For the family wiki: ${about}` : 'For the family wiki');
+---
+<section class="rg-sec rg-help" aria-labelledby="give-h">
+  <div class="rg-in">
+    <p class="kicker">Help build this archive</p>
+    <h2 class="rg-sec-h" id="give-h">You know things no record does</h2>
+    <p class="rg-sec-sub">{far} Share what you know. Email it to {KEEPER.name} (<a class="rg-give-to" href={`mailto:${KEEPER.email}`}>{KEEPER.email}</a>) and {KEEPER.pronoun}’ll add it to the website.</p>
+    <div class="rg-three rg-three--cards">
+      <div><h3>A date</h3><p>A birthday, a wedding day, the year of a move. {KEEPER.name} adds it to the page, marked as known to the family.</p></div>
+      <div><h3>A story</h3><p>What someone was like, what they said, what happened to them. Tell it in your own words.</p></div>
+      <div><h3>A photograph</h3><p>A portrait, a wedding, a house. Say who is in it and when, and {KEEPER.name} adds it to the scrapbook.</p></div>
+    </div>
+    <p class="rg-give-do">
+      <a class="rg-btn" href={href} target="_blank" rel="noopener">Email {KEEPER.name}</a>
+      <span>Not sure what to send? <a href="/help">See the ways you can help</a></span>
+    </p>
+    {CONTRIBUTE_NOTE && <p class="rg-sec-sub">{CONTRIBUTE_NOTE}</p>}
+  </div>
+</section>

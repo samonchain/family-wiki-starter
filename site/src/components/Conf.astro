@@ -1,0 +1,7 @@
+---
+// A confidence level: the word, with the mark for that level. Renders nothing if the text names no level.
+import { confLevel } from '../lib/graph';
+const { text } = Astro.props;
+const c = confLevel(text);
+---
+{c && <span class={`rg-conf rg-conf--${c.slug}`}>{c.label}</span>}

@@ -1,0 +1,149 @@
+---
+// Draws a chart laid out by src/lib/chart.ts. The chart is laid out at its least width; on a wider page its
+// columns stretch to fill the width (every x is a percentage), and below that width it scrolls sideways, so
+// its names stay full size on a phone. A name cut short to fit its column is drawn twice, cut and whole, and a
+// container query shows the whole one once the chart is wide enough for it. Each name sits on its own hairline
+// with the dates beneath; a name links to its profile, underlined as the site's links are, and pointing at it
+// turns it red and enlarges it a little.
+import { fitName, span } from '../lib/graph';
+import type { Chart, Label } from '../lib/chart';
+// `max` holds a chart to a width: a chart of one column would otherwise stretch its one line across the whole page.
+const { chart, label, class: cls, max } = Astro.props as { chart: Chart; label: string; class?: string; max?: number };
+const W = chart.width;
+const px = (x: number) => `${((x / W) * 100).toFixed(3)}%`;
+const lines = (kind: string) => chart.segs.filter((s) => s.kind === kind);
+// The chart width at which a name fits whole, rounded up to one of the steps the stylesheet below knows.
+const STEPS = [600, 650, 700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300];
+const names = (l: Label, bold = false) => {
+  const cut = fitName(l.p, l.max), whole = fitName(l.p, 999);
+  if (cut === whole) return { cut, whole: '', step: 0 };
+  const need = (whole.length + (l.pre?.length ?? 0)) * (bold ? 8.4 : 7.6) + 14;
+  const step = STEPS.find((s) => (s / W) * l.w >= need) ?? 0;
+  return { cut, whole: step ? whole : '', step };
+};
+---
+<div class:list={['rg-chart-box', cls]} data-chart>
+<div class="rg-chart-tools" hidden>
+  <span>More to the side</span>
+  <button type="button" data-dir="-1" aria-label="Move the tree to the left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+  <button type="button" data-dir="1" aria-label="Move the tree to the right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+</div>
+<figure class="rg-chart-scroll" tabindex="-1">
+  <svg class="rg-chart" width="100%" height={chart.height} style={`min-width:${W}px${max ? `;max-width:${max}px` : ''}`} role="img" aria-label={label}>
+    {['birth', 'adoptive', 'unknown'].map((k) => lines(k).map((s) => <line class:list={['ln', { adopt: k === 'adoptive', unknown: k === 'unknown' }]} x1={px(s.x1)} y1={s.y1} x2={px(s.x2)} y2={s.y2} />))}
+    {chart.labels.map((l) => {
+      if (!l.p) return <text class="nf" x={px(l.x)} dx="10" y={l.y - 7}>{l.text}</text>;
+      const n = names(l, l.cls === 'self');
+      const nameText = (c: string) => [
+        <text class={`${c} ${n.whole ? `cut c${n.step}` : ''}`} x={px(l.x)} dx="10" y={l.y - 7}>{l.pre && <tspan class="pre">{l.pre}</tspan>}{n.cut}</text>,
+        n.whole && <text class={`${c} whole w${n.step}`} x={px(l.x)} dx="10" y={l.y - 7}>{l.pre && <tspan class="pre">{l.pre}</tspan>}{n.whole}</text>,
+      ];
+      const dates = <text class="d" x={px(l.x)} dx="10" y={l.y + 16}>{span(l.p)}</text>;
+      return l.cls === 'self' ? <g>{nameText('self')}{dates}</g> : <a href={`/people/${l.p.id}`}>{nameText('nm')}{dates}</a>;
+    })}
+  </svg>
+</figure>
+</div>
+
+<script>
+  // A chart wider than its page: it opens where its names are, says there is more, and moves by the arrows as well as
+  // by a swipe. An edge is faded while there is more beyond it.
+  for (const box of document.querySelectorAll<HTMLElement>('[data-chart]')) {
+    const view = box.querySelector<HTMLElement>('.rg-chart-scroll')!, tools = box.querySelector<HTMLElement>('.rg-chart-tools')!;
+    const buttons = [...tools.querySelectorAll<HTMLButtonElement>('button')];
+    const look = () => {
+      const room = view.scrollWidth - view.clientWidth, at = view.scrollLeft;
+      tools.hidden = room < 8;
+      box.classList.toggle('more-left', at > 4);
+      box.classList.toggle('more-right', at < room - 4);
+      buttons[0].disabled = at <= 4;
+      buttons[1].disabled = at >= room - 4;
+    };
+    buttons.forEach((b) => b.addEventListener('click', () => view.scrollBy({ left: Number(b.dataset.dir) * view.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })));
+    view.addEventListener('scroll', look, { passive: true });
+    new ResizeObserver(look).observe(view);
+    look();
+
+    // A line that goes far back spreads the chart up or down where it cannot yet be seen, so it would open on blank
+    // paper. Until it is moved sideways it is cut to the height of the names in view; then it is given its whole height,
+    // with the page moved by as much as was added above, so that the names stay where they were.
+    const svg = view.querySelector('svg')!, names = [...svg.querySelectorAll('text')], whole = svg.height.baseVal.value;
+    let shut = false;
+    const cut = () => {
+      if (view.scrollLeft > 0) return;
+      const top = svg.getBoundingClientRect().top, right = view.getBoundingClientRect().right;
+      const seen = names.map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0 && r.left < right - 48);
+      if (!seen.length || view.scrollWidth - view.clientWidth < 8) return open();
+      const from = Math.max(0, Math.min(...seen.map((r) => r.top)) - top - 28), to = Math.min(whole, Math.max(...seen.map((r) => r.bottom)) - top + 28);
+      shut = whole - (to - from) > 100;
+      svg.style.marginTop = shut ? `${-from}px` : '';
+      svg.style.marginBottom = shut ? `${to - whole}px` : '';
+      view.classList.toggle('is-cut', shut);
+    };
+    const open = () => {
+      if (!shut) return;
+      shut = false;
+      const root = document.documentElement, was = svg.getBoundingClientRect().top;
+      root.style.overflowAnchor = 'none';
+      svg.style.marginTop = svg.style.marginBottom = '';
+      view.classList.remove('is-cut');
+      scrollBy({ top: svg.getBoundingClientRect().top - was, behavior: 'instant' });
+      requestAnimationFrame(() => requestAnimationFrame(() => (root.style.overflowAnchor = '')));
+    };
+    // The arrows and a swipe both end in a scroll; a name reached by the Tab key does too.
+    view.addEventListener('scroll', () => { if (view.scrollLeft > 0) open(); }, { passive: true });
+    addEventListener('beforeprint', open);
+    document.fonts.ready.then(cut);
+    let wide = innerWidth;
+    addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; if (shut) cut(); } });
+  }
+</script>
+
+<style>
+  .rg-chart-box { position: relative; }
+  .rg-chart-tools { position: sticky; top: 52px; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); margin: var(--space-3) 0; pointer-events: none; }
+  .rg-chart-tools[hidden] { display: none; }
+  .rg-chart-tools span { margin-right: var(--space-2); font-size: var(--t-small); font-style: italic; color: var(--ink-muted); }
+  .rg-chart-tools button { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 1px solid var(--ink-muted); border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; pointer-events: auto; }
+  .rg-chart-tools button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .rg-chart-tools button:disabled { opacity: 0.35; cursor: default; }
+  .rg-chart-tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .rg-chart-scroll { --l: 0px; --r: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+  .more-left .rg-chart-scroll { --l: 48px; }
+  .more-right .rg-chart-scroll { --r: 48px; }
+  /* Once it has been moved the words have done their work, and would lie over the names. */
+  .more-left .rg-chart-tools span { visibility: hidden; }
+  @media (max-width: 719.98px) { .rg-chart-tools { top: 112px; } }
+  .rg-chart-scroll { margin: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 8px; }
+  .rg-chart { display: block; overflow: visible; }
+  .rg-chart-scroll.is-cut { overflow-y: hidden; }
+  .rg-chart text { font-family: var(--font-register); fill: var(--ink); font-size: 17px; }
+  .rg-chart .d, .rg-chart .nf, .rg-chart .pre { fill: var(--ink-muted); font-size: 14px; font-style: italic; }
+  .rg-chart .self { font-weight: 600; }
+  .rg-chart .ln { stroke: var(--rule); stroke-width: 1; fill: none; }
+  .rg-chart .ln.adopt { stroke-dasharray: 6 4; }
+  .rg-chart .ln.unknown { stroke-dasharray: 1 4; stroke-linecap: round; }
+  .rg-chart a { cursor: pointer; outline: none; text-decoration: none; }
+  /* Names are underlined as the site's other links are, so a phone, which has no hover, shows them as links. */
+  .rg-chart a .nm { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .rg-chart a .nm { transform-box: fill-box; transform-origin: left bottom; transition: transform 0.15s ease, fill 0.15s ease; }
+  .rg-chart a:hover .nm, .rg-chart a:focus-visible .nm { fill: var(--accent); transform: scale(1.1); }
+  @media (prefers-reduced-motion: reduce) { .rg-chart a .nm { transition: none; } }
+  .rg-chart-scroll { container: chart / inline-size; }
+  .rg-chart .whole { display: none; }
+  @container chart (min-width: 600px) { .rg-chart .w600 { display: inline; } .rg-chart .c600 { display: none; } }
+  @container chart (min-width: 650px) { .rg-chart .w650 { display: inline; } .rg-chart .c650 { display: none; } }
+  @container chart (min-width: 700px) { .rg-chart .w700 { display: inline; } .rg-chart .c700 { display: none; } }
+  @container chart (min-width: 750px) { .rg-chart .w750 { display: inline; } .rg-chart .c750 { display: none; } }
+  @container chart (min-width: 800px) { .rg-chart .w800 { display: inline; } .rg-chart .c800 { display: none; } }
+  @container chart (min-width: 850px) { .rg-chart .w850 { display: inline; } .rg-chart .c850 { display: none; } }
+  @container chart (min-width: 900px) { .rg-chart .w900 { display: inline; } .rg-chart .c900 { display: none; } }
+  @container chart (min-width: 950px) { .rg-chart .w950 { display: inline; } .rg-chart .c950 { display: none; } }
+  @container chart (min-width: 1000px) { .rg-chart .w1000 { display: inline; } .rg-chart .c1000 { display: none; } }
+  @container chart (min-width: 1050px) { .rg-chart .w1050 { display: inline; } .rg-chart .c1050 { display: none; } }
+  @container chart (min-width: 1100px) { .rg-chart .w1100 { display: inline; } .rg-chart .c1100 { display: none; } }
+  @container chart (min-width: 1150px) { .rg-chart .w1150 { display: inline; } .rg-chart .c1150 { display: none; } }
+  @container chart (min-width: 1200px) { .rg-chart .w1200 { display: inline; } .rg-chart .c1200 { display: none; } }
+  @container chart (min-width: 1250px) { .rg-chart .w1250 { display: inline; } .rg-chart .c1250 { display: none; } }
+  @container chart (min-width: 1300px) { .rg-chart .w1300 { display: inline; } .rg-chart .c1300 { display: none; } }
+</style>

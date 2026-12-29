@@ -1,0 +1,76 @@
+---
+// The working side of the wiki, on one page in place of the two menu words Topics and Sources: what is
+// still open, the longer pieces of reasoning, the firms and schools with pages, and the sources by what kind of
+// evidence each is. It is reached from the foot of every page and from Explore, not from the menu.
+import Base from '../layouts/Base.astro';
+import { plural } from '../lib/family';
+import PageHead from '../components/PageHead.astro';
+import { EVIDENCE } from '../lib/labels';
+import { model } from '../lib/viz';
+const m = await model();
+const { g, totals } = m;
+const status = (t: any) => String(t.data.status ?? '');
+const topics = [...g.topics].sort((a: any, b: any) => a.data.name.localeCompare(b.data.name));
+const openWork = g.topics.find((t: any) => t.id === 'open-work');
+const carried = topics.filter((t: any) => status(t).startsWith('carried over'));
+const open = topics.filter((t: any) => status(t).startsWith('open'));
+const written = topics.filter((t: any) => t !== openWork && !carried.includes(t) && !open.includes(t));
+const all = [...g.sources];
+const has = (s: any, k: string) => [s.data.evidence].flat().includes(k);
+const kinds = EVIDENCE.map((k) => ({ ...k, n: all.filter((s: any) => has(s, k.k)).length }));
+---
+<Base title="The research">
+  <PageHead kicker="The research" title="How it is known" trail={[['Explore', '/explore']]}
+    lede="Every fact on the site carries how sure it is and where it came from. This is the working side: what is still open, the longer pieces of reasoning, and every source that has been read."
+    stats={[['Sources', all.length], ['Scrapbook items', totals.media], ['Research notes', topics.length], ['Still open', open.length]]} />
+  <nav class="rg-jump" aria-label="On this page"><div class="rg-in"><a href="#open">Still open</a><a href="#notes">Research notes</a><a href="#sources">Sources</a><a href="#orgs">Firms and schools</a></div></nav>
+
+  <section class="rg-sec" id="open">
+    <div class="rg-in">
+      <p class="kicker">Still open</p>
+      <h2 class="rg-sec-h">{open.length} questions without an answer yet</h2>
+      <p class="rg-sec-sub">Each page says what has been tried and what would settle it.</p>
+      <ul class="rg-lines rg-lines--notes">
+        {open.map((t: any) => <li><a href={`/topics/${t.id}`}><b>{t.data.name}</b><span>{status(t).replace(/^open:\s*/, '')}</span></a></li>)}
+      </ul>
+      <p class="rg-more"><a href="/help">How to help: what the family can answer, send or request</a></p>
+    </div>
+  </section>
+
+  <section class="rg-sec rg-band" id="notes">
+    <div class="rg-in">
+      <p class="kicker">Research notes</p>
+      <h2 class="rg-sec-h">Where the names came from, and other reasoning</h2>
+      <p class="rg-sec-sub">Longer pieces that cut across people: an origin argued out, an identification, a claim checked.</p>
+      <ul class="rg-lines rg-lines--notes">
+        {written.map((t: any) => <li><a href={`/topics/${t.id}`}><b>{t.data.name}</b></a></li>)}
+      </ul>
+      {carried.length > 0 && (
+        <details class="rg-fold">
+          <summary><span>Notes carried over from the first phase</span><i>{carried.length} pages</i></summary>
+          <ul class="rg-chips">{carried.map((t: any) => <li><a href={`/topics/${t.id}`}>{t.data.name}</a></li>)}</ul>
+        </details>
+      )}
+    </div>
+  </section>
+
+  <section class="rg-sec" id="sources">
+    <div class="rg-in">
+      <p class="kicker">Sources</p>
+      <h2 class="rg-sec-h">{all.length} {plural(all.length, 'source')}, by what kind of evidence each is</h2>
+      <p class="rg-sec-sub">The kind sets how far a fact resting on it alone can go. A source that covers several items is counted under each.</p>
+      <ul class="rg-kinds">
+        {kinds.map((k) => <li><b>{k.n}</b><span><strong>{k.label}</strong>{k.note}</span></li>)}
+      </ul>
+      <p class="rg-more"><a href="/sources">Every source, with how much of it was read</a></p>
+    </div>
+  </section>
+
+  <section class="rg-sec rg-band" id="orgs">
+    <div class="rg-in">
+      <p class="kicker">Firms, schools and churches</p>
+      <h2 class="rg-sec-h">{g.organizations.length} with a page of their own</h2>
+      <ul class="rg-chips">{[...g.organizations].sort((a: any, b: any) => a.data.name.localeCompare(b.data.name)).map((o: any) => <li><a href={`/organizations/${o.id}`}>{o.data.name}</a></li>)}</ul>
+    </div>
+  </section>
+</Base>

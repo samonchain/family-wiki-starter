@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "family-site",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd site && exec npm run dev"],
+      "port": 4321
+    }
+  ]
+}

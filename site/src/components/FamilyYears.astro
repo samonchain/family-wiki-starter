@@ -1,0 +1,33 @@
+---
+// Every family on one scale of years: a bar from the earliest date on its pages to the latest, or to the present where someone in it is living. It shows at a
+// glance how far back each line has been traced, and doubles as the list of families with their sizes.
+import { plural, sideClass, SIDES } from '../lib/family';
+import { model } from '../lib/viz';
+const m = await model();
+// The scale runs from the start of the century of the earliest date known to the end of this decade.
+const LO = Math.floor(m.totals.from / 100) * 100, HI = Math.ceil((new Date().getFullYear() + 1) / 10) * 10;
+const pct = (y: number) => `${(((y - LO) / (HI - LO)) * 100).toFixed(2)}%`;
+const rows = (side: string) => [m.family[SIDES.find((s) => s.side === side)!.id], ...m.linesOf(side)].filter((x: any) => x.from).sort((a: any, b: any) => a.from - b.from);
+// A mark at each century, or at every twenty years where the family is known for less than two.
+const step = HI - LO > 200 ? 100 : 20;
+const ticks = Array.from({ length: Math.floor((HI - LO) / step) }, (_, i) => LO + (i + 1) * step).filter((t) => t < HI);
+---
+<figure class="rg-fig rg-years">
+  {SIDES.map((s) => (
+    <section class={sideClass(s.side)}>
+      <h3 class="rg-mh">{s.label} side</h3>
+      <div class="rg-years-axis" aria-hidden="true">{ticks.map((t) => <span style={`left:${pct(t)}`}>{t}</span>)}</div>
+      <ul>
+        {rows(s.side).map((x: any) => (
+          <li>
+            <a href={`/families/${x.f.id}`}>
+              <span class="nm">{x.f.data.name.replace(/^The /, '')}</span>
+              <span class="ct">{x.count} {plural(x.count, 'person', 'people')} · {x.from}–{x.until}</span>
+              <span class="track">{ticks.map((t) => <i style={`left:${pct(t)}`}></i>)}<b class:list={{ core: x.f.data.kind === 'side' }} style={`left:${pct(x.from)};width:calc(${pct(x.to)} - ${pct(x.from)})`}></b></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</figure>

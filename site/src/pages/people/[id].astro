@@ -1,0 +1,204 @@
+---
+// A profile. The head is the name, the dates and the summary with the portrait beside them; under it a bar to jump
+// between the page's sections, which stays in reach as the page scrolls; then the family tree across the page's whole
+// width; the story and the life in order, with the sources and the family in the margin beside them; and, across the
+// whole width again, the facts, the children, the scrapbook and the lifespans. On a phone it is one column. The family
+// is in the margin from 900px and in the run of the page below that, so it is written twice here and shown once.
+import Base from '../../layouts/Base.astro';
+import FamilyTree from '../../components/FamilyTree.astro';
+import Chronology from '../../components/Chronology.astro';
+import Kin from '../../components/Kin.astro';
+import LifespanScale from '../../components/LifespanScale.astro';
+import Plate from '../../components/Plate.astro';
+import Shots from '../../components/Shots.astro';
+import { bodyOf, graph, captureTitle, thumb, parentPair, prettyDate, year } from '../../lib/graph';
+import { sideLabel } from '../../lib/family';
+export async function getStaticPaths() {
+  const g = await graph();
+  return g.people.map((p: any) => ({ params: { id: p.id }, props: { p } }));
+}
+const { p } = Astro.props;
+const g = await graph();
+const d = p.data;
+
+// The wiki page, split where its first section starts: the story above, the facts and notes below.
+const html = bodyOf(p);
+const cut = html.search(/<h2[\s>]/);
+// A picture of theirs set into the story is left to the plate at the head and the scrapbook below, which both show it.
+const mine = new Set(g.mediaOf(p.id).flatMap((m: any) => m.data.files.map((f: string) => `/media/${f}`)));
+const story = (cut === -1 ? html : html.slice(0, cut)).replace(/<p>\s*<img\b[^>]*src="([^"]*)"[^>]*>\s*<\/p>/g, (all, src) => (mine.has(src) ? '' : all));
+// The block of facts has the id the jump bar goes to, so its heading gives up its own.
+let rest = cut === -1 ? '' : html.slice(cut).replace('<h2 id="facts">', '<h2>');
+// The wiki's own "Still to find" note, when it is one paragraph, moves to the margin as a list: the note names
+// what is wanted one after another between semicolons, and each becomes an item. A semicolon inside brackets, or
+// one that ends a character entity, does not divide.
+const still = /<p><strong>Still to find:<\/strong>\s*(\S[\s\S]*?)<\/p>/.exec(rest);
+const wants: string[] = [];
+if (still) {
+  let depth = 0, item = '';
+  const text = still[1].trim().replace(/\.$/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '(') depth++;
+    if (c === ')') depth = Math.max(0, depth - 1);
+    if (c === ';' && depth === 0 && /\s/.test(text[i + 1] ?? '') && !/&#?\w{1,8}$/.test(item)) { wants.push(item); item = ''; } else item += c;
+  }
+  wants.push(item);
+}
+const cap = (t: string) => t.trim().replace(/^(?:and\s+)?([a-z])/, (_, c) => c.toUpperCase());
+wants.splice(0, wants.length, ...wants.map(cap).filter(Boolean));
+if (still) rest = rest.replace(still[0], '').replace(/<h2[^>]*>Notes<\/h2>\s*$/, '');
+// The facts and the notes are the evidence under the story, and each is folded away until asked for, so that a
+// profile opens on the life and not on its tables. A fold is one section of the wiki page, under its own heading.
+const folds = rest.split(/(?=<h2[\s>])/).filter((x) => x.trim()).map((part, i) => {
+  const h = /^<h2([^>]*)>([\s\S]*?)<\/h2>/.exec(part);
+  const title = h ? h[2].replace(/<[^>]+>/g, '').trim() : 'More';
+  const id = i === 0 ? 'facts' : (h && /id="([^"]+)"/.exec(h[1])?.[1]) || undefined;
+  const body = h ? part.slice(h[0].length) : part;
+  const rows = (body.match(/<tr[\s>]/g) ?? []).length - 1;
+  return { title, id, body, hint: title === 'Facts' && rows > 0 ? `${rows} ${rows === 1 ? 'fact' : 'facts'}, each with its source` : '' };
+});
+// The head beside the portrait shows the page's summary, and the whole story follows below the tree under a
+// heading of its own. A page with no summary yet shows its story's opening paragraph there instead.
+const first = d.summary ? null : /^\s*<p>[\s\S]*?<\/p>/.exec(story);
+const intro = first ? first[0] : '';
+const more = first ? story.slice(first[0].length) : story;
+
+const placeName = (id?: string) => (id && g.place[id] ? g.place[id].data.name : '');
+const when = (x: any) => [x?.circa ? 'about' : '', prettyDate(x?.date)].filter(Boolean).join(' ');
+
+const children = g.childrenOf(p.id), events = g.eventsOf(p.id);
+// The family of the person's own name first, for the trail at the head of the page.
+const fams = g.ownFamilies(p.id);
+const cited = [...new Set([...[...html.matchAll(/href="\/sources\/([^"#]+)"/g)].map((m) => m[1]), ...events.flatMap((e: any) => e.data.sources)])].map((id) => g.source[id]).filter(Boolean);
+
+// A child's line as a printed register gives it: b. place, date; d. place, date. Only the year for the living.
+const issue = (c: any) => {
+  const b = c.data.born, x = c.data.died;
+  if (c.data.living) return b?.date ? `b. ${year(b.date)}` : '';
+  const part = (label: string, v: any) => (v?.date || placeName(v?.place) ? `${label} ${[placeName(v.place), when(v)].filter(Boolean).join(', ')}` : '');
+  return [part('b.', b), part('d.', x)].filter(Boolean).join('; ');
+};
+const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv', 'xvi'];
+// The line over the name says when this person was born, by decade. Only someone with no birth date is placed by
+// their generation, and then it says so: the span of a generation's births read as doubt about the one person.
+const era = d.born?.date ? `Born in the ${Math.floor(Number(year(d.born.date)) / 10) * 10}s` : g.generationLabel(d.generation).replace(/^Born/, 'Of a generation born');
+
+// The scrapbook, the pictures of them first and then everything else in order of date.
+const photos = g.photosOf(p.id);
+const kept = [...photos, ...g.mediaOf(p.id).filter((m: any) => !photos.includes(m)).sort((a: any, b: any) => (a.data.date ?? '9').localeCompare(b.data.date ?? '9'))];
+const hasTree = parentPair(g, p).some(Boolean) || d.parents.length > 0 || g.spousesOf(p.id).length > 0 || children.length > 0;
+const hasLife = g.chronologyOf(p.id).some((r: any) => r.kind !== 'gap');
+const jumps = ([hasTree && ['tree', 'Tree'], (more.trim() || intro) && ['story', 'Story'], hasLife && ['life', 'Life in order'], ['family', 'Family', 'below-900'], rest && ['facts', 'Facts'], children.length > 0 && ['children', 'Children'], kept.length > 0 && ['scrapbook', 'Scrapbook'], cited.length > 0 && ['sources', 'Sources']] as any[]).filter(Boolean);
+---
+<Base title={d.name}>
+  <nav class="rg-crumbs" aria-label="Where this page sits">
+    <div class="rg-in">
+      <a href="/people">People</a><span aria-hidden="true">›</span>{fams[0] && <><a href={`/families/${fams[0].id}`}>{fams[0].data.name}</a><span aria-hidden="true">›</span></>}<span aria-current="page">{d.name}</span>
+    </div>
+  </nav>
+
+  <div class="rg-col">
+  <header class="rg-head">
+    <div class="rg-head-name">
+      <p class="kicker">{sideLabel[d.side]}{era && <> · {era}</>}</p>
+      <h1 class="rg-title">{d.name}</h1>
+    {d.aliases.length > 0 && <p class="rg-aka">Known as {d.aliases.map((a: string) => `“${a}”`).join(', ')}</p>}
+    <dl class="rg-dates">
+      <div><dt>Born</dt><dd>{d.born?.date || d.born?.place ? <>{d.born?.date && <span class="rg-when">{when(d.born)}</span>}{placeName(d.born?.place) && <span class="rg-place"><a href={`/places/${d.born.place}`}>{placeName(d.born.place)}</a></span>}</> : <span class="rg-gap">Not found</span>}</dd></div>
+      {!d.living && <div><dt>Died</dt><dd>{d.died?.date || d.died?.place ? <>{d.died?.date && <span class="rg-when">{when(d.died)}</span>}{placeName(d.died?.place) && <span class="rg-place"><a href={`/places/${d.died.place}`}>{placeName(d.died.place)}</a></span>}</> : <span class="rg-gap">Not found</span>}</dd></div>}
+      {d.stub && <span class="tag" title="This page exists so links resolve; its facts are still to come">Stub</span>}
+    </dl>
+    </div>
+    <Plate id={p.id} class="rg-head-plate" />
+    {d.summary ? <div class="rg-prose rg-head-intro"><p>{d.summary}</p></div> : intro && <div class="rg-prose rg-head-intro" set:html={intro} />}
+  </header>
+  </div>
+
+  <nav class="rg-jump" aria-label="On this page"><div class="rg-in">{jumps.map(([id, text, cls]) => <a href={`#${id}`} class={cls}>{text}</a>)}</div></nav>
+
+  <div class="rg-col rg-profile">
+  <div id="tree"><FamilyTree id={p.id} /></div>
+
+  <div class="rg-spread">
+    <article>
+      <div id="story">
+      {d.summary && more.trim() && <h2 class="rg-h rg-h--story">Life story</h2>}
+      {more.trim() && <div class:list={['rg-prose', { 'rg-prose--more': intro, 'rg-prose--story': d.summary }]} set:html={more} />}
+      </div>
+      <div id="life"><Chronology id={p.id} /></div>
+      <section class="below-900" id="family">
+        <h2 class="rg-h">Family</h2>
+        <Kin id={p.id} />
+        {fams.length > 0 && <p class="muted">Families: {fams.map((f: any, i: number) => <>{i > 0 && ', '}<a href={`/families/${f.id}`}>{f.data.name}</a></>)}</p>}
+      </section>
+    </article>
+    <aside>
+      <div class="from-900">
+        <h2 class="rg-mh">Family</h2>
+        <Kin id={p.id} />
+        {fams.length > 0 && <>
+          <h2 class="rg-mh">Families</h2>
+          <ul class="rg-notes">{fams.map((f: any) => <li><a href={`/families/${f.id}`}>{f.data.name}</a></li>)}</ul>
+        </>}
+      </div>
+
+      {cited.length > 0 && <>
+        <h2 class="rg-mh" id="sources">Sources in the archive</h2>
+        <ol class="rg-notes">{cited.map((s: any, i: number) => <li><b>{i + 1}</b><span><a href={`/sources/${s.id}`}>{s.data.name ?? captureTitle(s)}</a></span></li>)}</ol>
+      </>}
+
+      {wants.length > 0 && (
+        <div class="rg-wanted">
+          <h2>Still to find</h2>
+          <p>What the research on {p.data.name} is still looking for:</p>
+          <ul>{wants.map((w) => <li set:html={w} />)}</ul>
+        </div>
+      )}
+    </aside>
+  </div>
+
+  {folds.map((f) => (
+    <details class="rg-fold rg-fold--sec" id={f.id}>
+      <summary><span role="heading" aria-level="2">{f.title}</span>{f.hint && <i>{f.hint}</i>}</summary>
+      <div class="rg-body scroll rg-full" set:html={f.body} />
+    </details>
+  ))}
+
+      {children.length > 0 && (
+        <section id="children">
+          <h2 class="rg-h">Children</h2>
+          <ol class="rg-issue">
+            {children.map((c: any, i: number) => <li><span>{roman[i] ?? i + 1}.</span><span><a class="rg-sc" href={`/people/${c.id}`}>{c.data.name}</a>{issue(c) ? <>, {issue(c)}.</> : !c.data.name.endsWith('.') && '.'}</span></li>)}
+          </ol>
+        </section>
+      )}
+
+  {kept.length > 0 && (
+    <section id="scrapbook">
+      <h2 class="rg-h">In the scrapbook</h2>
+      <Shots items={kept} />
+    </section>
+  )}
+
+  <LifespanScale id={p.id} />
+  </div>
+</Base>
+
+<script>
+  // A fold opens for whoever is sent into it: by the jump bar, by a link to a place inside it, or by printing.
+  const reveal = (hash: string) => {
+    const at = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    const fold = at?.closest<HTMLDetailsElement>('details.rg-fold--sec');
+    if (!at || !fold || fold.open) return;
+    fold.open = true;
+    at.scrollIntoView();
+  };
+  addEventListener('hashchange', () => reveal(location.hash));
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    if (a) reveal(a.getAttribute('href')!);
+  });
+  addEventListener('beforeprint', () => document.querySelectorAll<HTMLDetailsElement>('details.rg-fold--sec').forEach((d) => (d.open = true)));
+  reveal(location.hash);
+</script>

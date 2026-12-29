@@ -1,0 +1,12 @@
+build/
+node_modules/
+dist/
+.astro/
+.DS_Store
+.env*
+site/public/media/
+
+# worktrees of assistant sessions
+.claude/worktrees/
+.wrangler/
+site/public/small/

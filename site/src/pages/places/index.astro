@@ -1,0 +1,61 @@
+---
+// The places. The maps first, drawn at build time from the coordinates on each place's page (no map service is
+// called): one for each part of the world the family lived in. Then every place, folded by state or
+// country under a box to search them, with the cemeteries in a fold of their own.
+import Base from '../../layouts/Base.astro';
+import FindField from '../../components/FindField.astro';
+import PageHead from '../../components/PageHead.astro';
+import PlaceMap from '../../components/PlaceMap.astro';
+import { landOf as land, model } from '../../lib/viz';
+const m = await model();
+const { g } = m;
+const count = (id: string) => g.people.filter((p: any) => [p.data.born?.place, p.data.died?.place, p.data.buried?.place, p.data.buried?.cemetery].includes(id)).length + g.events.filter((e: any) => e.data.place === id).length;
+const places = g.places.filter((p: any) => p.data.kind !== 'cemetery'), cemeteries = g.places.filter((p: any) => p.data.kind === 'cemetery');
+const row = (p: any) => ({ p, n: count(p.id) });
+const most = (a: any, b: any) => b.n - a.n || a.p.data.name.localeCompare(b.p.data.name);
+// A fold for each state or country with three places or more, the largest first; the rest share one at the end. While
+// no state or country has three, each has a fold of its own.
+const lands = [...new Set(places.map(land))].map((k: any) => ({ k, list: places.filter((p: any) => land(p) === k).map(row).sort(most) })).sort((a, b) => b.list.length - a.list.length || a.k.localeCompare(b.k));
+const enough = lands.some((x) => x.list.length > 2) ? 2 : 0;
+const groups = [
+  ...lands.filter((x) => x.list.length > enough),
+  { k: 'Elsewhere', list: lands.filter((x) => x.list.length <= enough).flatMap((x) => x.list).sort((a, b) => a.p.data.name.localeCompare(b.p.data.name)) },
+  { k: 'Cemeteries', id: 'cemeteries', list: cemeteries.map(row).sort(most) },
+].filter((x) => x.list.length) as { k: string; id?: string; list: any[] }[];
+---
+<Base title="Places">
+  <PageHead kicker="Places" title="Where the family lived" trail={[['Explore', '/explore']]} lede={`${places.length} places and ${cemeteries.length} cemeteries. Each gathers the people born, died or buried there and what happened there.`} />
+  <nav class="rg-jump" aria-label="On this page"><div class="rg-in">{m.regions.map((r: any) => <a href={`#${r.id}`}>{r.short ?? r.label}</a>)}<a href="#all">Every place</a></div></nav>
+
+  {m.regions.map((r: any, i: number) => (
+    <section class:list={['rg-sec', { 'rg-band': i % 2 === 0 }]} id={r.id}>
+      <div class="rg-in">
+        <p class="kicker">The map</p>
+        <h2 class="rg-sec-h">{r.label}</h2>
+        <p class="rg-sec-sub">Tap a dot to see which place it is, and again to open it.{i === 0 && ' Each dot is placed from the coordinates on that place’s page, which are approximate.'}</p>
+        <div class="rg-map-wide"><PlaceMap region={r.id} labels={i ? 9 : 12} w={760} h={600} /></div>
+      </div>
+    </section>
+  ))}
+
+  <section class:list={['rg-sec', { 'rg-band': m.regions.length % 2 === 0 }]} id="all">
+    <div class="rg-in" data-foldlist>
+      <p class="kicker">Every place</p>
+      <h2 class="rg-sec-h">By state or country</h2>
+      <p class="rg-sec-sub">Type a name, or tap a heading to open it. Beside each place is how many of the family’s births, deaths, burials and events are tied to it.</p>
+      <div class="rg-listtop"><FindField label="Find a place" placeholder="A town, a county, a cemetery" />
+      <p class="rg-dir-count" data-count data-all={`${g.places.length} places`} aria-live="polite">{g.places.length} places</p></div>
+      {groups.map((x) => (
+        <details class="rg-gen" id={x.id} data-group>
+          <summary><span>{x.k}</span><i data-n>{x.list.length} {x.id ? '' : x.list.length === 1 ? 'place' : 'places'}</i></summary>
+          <ul class="rg-rows">{x.list.map(({ p, n }: any) => <li><a href={`/places/${p.id}`}>{p.data.name}</a>{n > 0 && <i>{n}</i>}</li>)}</ul>
+        </details>
+      ))}
+      <p class="rg-dir-none" data-none hidden><i>No place matches. Try fewer letters, or another spelling.</i></p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import '../../lib/foldlist';
+</script>

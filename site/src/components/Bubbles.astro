@@ -1,0 +1,42 @@
+---
+// The family as bubbles: a ring for each side, and inside it one circle for the name itself and one for every
+// family that married in. A circle's area is the number of people on that family's page.
+// `base` is where a circle leads: the family pages by default.
+import { plural, sideClass, SIDES } from '../lib/family';
+import { bubbles, model } from '../lib/viz';
+const { only, readout = true, base = '/families/' } = Astro.props as { only?: string; readout?: boolean; base?: string };
+const m = await model();
+const S = 400;
+const sides = SIDES.filter((s) => !only || s.side === only);
+const own = (side: string) => m.family[SIDES.find((s) => s.side === side)!.id];
+const sum = (side: string) => own(side).count + m.linesOf(side).reduce((n: number, f: any) => n + f.count, 0);
+const most = Math.max(1, ...SIDES.map((s) => sum(s.side)));
+const packs = sides.map((s) => ({ ...s, ...bubbles(m, s.side, S, only ? 1 : Math.sqrt(Math.max(1, sum(s.side)) / most)) }));
+const short = (f: any) => f.data.surname ?? f.data.name.replace(/^The /, '');
+const years = (x: any) => (x.from ? `${x.from}–${x.until}` : '');
+---
+<figure class="rg-fig rg-bubbles" data-viz>
+  <div class="rg-bubbles-row">
+    {packs.map((pk) => (
+      <svg viewBox={`0 0 ${S} ${S}`} class={sideClass(pk.side)} role="group" aria-label={`The ${pk.label} side: ${pk.nodes.length} families`}>
+        <circle class="ring" cx={pk.cx} cy={pk.cy} r={pk.r} />
+        {pk.nodes.map((n: any) => {
+          const name = short(n.fam.f), fits = name.length * 8.2 < n.r * 2 - 8;
+          return (
+            <a href={`${base}${n.fam.f.id}`} data-name={n.fam.f.data.name} data-detail={`${n.fam.count} ${plural(n.fam.count, 'person', 'people')}${n.fam.from ? ` · ${years(n.fam)}` : ''}${n.core ? '' : ` · married into the ${pk.label} family`}`} data-go="Open this family">
+              <circle class:list={['hit', { core: n.core }]} cx={n.x} cy={n.y} r={n.r} />
+              {n.r >= 30 && fits && <text x={n.x} y={n.y - 2} class="nm">{name}</text>}
+              {n.r >= 30 && fits && <text x={n.x} y={n.y + 17} class="ct">{n.fam.count}</text>}
+              {(n.r < 30 || !fits) && n.r >= 13 && <text x={n.x} y={n.y + 5} class="ct">{n.fam.count}</text>}
+            </a>
+          );
+        })}
+      </svg>
+    ))}
+  </div>
+  {readout && <p class="rg-readout" aria-live="polite"><span>Each circle is one family; the larger it is, the more of its people have a page. Tap a circle to see which it is.</span></p>}
+  <p class="rg-key">
+    {sides.map((s) => <span><i class={`dot ${sideClass(s.side)} core`}></i>The {s.label} name</span>)}
+    <span><i class="dot"></i>A family that married in</span>
+  </p>
+</figure>

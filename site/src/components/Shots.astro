@@ -1,0 +1,24 @@
+---
+// Scrapbook items as pictures with their captions. The first few show; the rest are folded under them.
+import { prettyDate, small } from '../lib/graph';
+import { KIND } from '../lib/labels';
+const { items, max = 8 } = Astro.props as { items: any[]; max?: number };
+const parts = [items.slice(0, max), items.slice(max)];
+// One left over is shown with the others rather than folded away by itself.
+if (parts[1].length === 1) parts[0].push(parts[1].pop()!);
+---
+{parts.map((list, i) => {
+  if (!list.length) return null;
+  const grid = (
+    <ul class="rg-shots">
+      {list.map((x: any) => (
+        <li><a href={`/scrapbook/${x.id}`}>
+          {small(x) ? <img src={small(x)} alt="" loading="lazy" /> : <span class="rg-shot-none">No picture to show</span>}
+          <small>{[x.data.date && prettyDate(x.data.date), KIND[x.data.kind]].filter(Boolean).join(' · ')}</small>
+          <span>{x.data.name}</span>
+        </a></li>
+      ))}
+    </ul>
+  );
+  return i === 0 ? grid : <details class="rg-fold"><summary><span>Show the rest</span><i>{list.length} more</i></summary>{grid}</details>;
+})}

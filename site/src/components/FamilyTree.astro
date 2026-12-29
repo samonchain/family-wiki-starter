@@ -1,0 +1,34 @@
+---
+// One person's corner of the tree, left to right as the home page's charts read: their children, the person
+// with each spouse, their parents, and from 1100px their grandparents. Below that it stops at the parents and
+// keeps its full text size, scrolling sideways on a phone. A solid line means a birth, a dashed one an
+// adoption, a dotted one a parent not found.
+import FamilyChart from './FamilyChart.astro';
+import { graph, parentPair } from '../lib/graph';
+import { hourglass, marriages } from '../lib/chart';
+const { id } = Astro.props;
+const g = await graph();
+const self = g.person[id];
+const show = parentPair(g, self).some(Boolean) || marriages(g, id).groups.length > 0;
+const wide = hourglass(g, id, 252, true), narrow = hourglass(g, id, 213, false);
+const kinds = new Set(wide.segs.map((x) => x.kind));
+// Someone with a husband or wife and no parents or children on record has a chart of one column. Left to fill the
+// page, its two lines ran the whole width and read as an empty box, so it is held to the width of its names.
+const lone = !parentPair(g, self).some(Boolean) && !marriages(g, id).groups.some((gr: any) => gr.kids.length);
+const max = lone ? 520 : undefined;
+const label = `Family tree of ${self.data.name}: children on the left, then spouses, then parents and grandparents to the right`;
+---
+{show && (
+  <section>
+    <h2 class="rg-h">Family tree</h2>
+    <FamilyChart chart={wide} label={label} class="from-1100" max={max} />
+    <FamilyChart chart={narrow} label={label} class="below-1100" max={max} />
+    {(kinds.has('adoptive') || kinds.has('unknown')) && (
+      <p class="rg-key">
+        <span><i></i>Born to</span>
+        {kinds.has('adoptive') && <span><i class="adopt"></i>Adopted, as the family tells it</span>}
+        {kinds.has('unknown') && <span><i class="unknown"></i>Not found</span>}
+      </p>
+    )}
+  </section>
+)}

@@ -1,0 +1,96 @@
+---
+import '@fontsource-variable/eb-garamond';
+import '@fontsource-variable/eb-garamond/wght-italic.css';
+import '../styles/register.css';
+import Contribute from '../components/Contribute.astro';
+import Mark from '../components/Mark.astro';
+import Search from '../components/Search.astro';
+import Name from '../components/Name.astro';
+import { NAME, TITLE } from '../lib/family';
+import { graph, prettyDate } from '../lib/graph';
+import { lastUpdated } from '../lib/viz';
+// `contribute={false}` leaves out the call to contribute at the foot, for a page that should not carry it.
+const { title, contribute = true } = Astro.props;
+// Every page is the width of the window, and sets its own text to the one measure (.rg-in in a band, .rg-col without).
+// Four sections, and the name for home. Whatever is reached through Explore has it marked as where you are.
+const here = Astro.url.pathname;
+const under: Record<string, string[]> = { '/explore': ['/explore', '/places', '/timeline', '/events', '/organizations', '/research', '/topics', '/sources', '/help'] };
+const on = (href: string) => (href === '/' ? here === '/' : (under[href] ?? [href]).some((h) => here.startsWith(h)));
+const tabs = [
+  { href: '/', label: 'Home', icon: 'M4 11.5 12 5l8 6.5M6.5 10v9h11v-9' },
+  { href: '/families', label: 'Families', icon: 'M9 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Zm6 0a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z' },
+  { href: '/people', label: 'People', icon: 'M12 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM5 19.5c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5' },
+  { href: '/scrapbook', label: 'Photos', wide: 'Scrapbook', icon: 'M4.5 6.5h15v11h-15zM4.5 15l4-4 3.5 3.5 2.5-2.5 5 5M15.5 9.5h.01' },
+  { href: '/explore', label: 'Explore', icon: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Zm3.2 5.3-1.9 4.5-4.5 1.9 1.9-4.5 4.5-1.9Z' },
+];
+// The foot of every page: three short groups of the pages worth pointing to. The sides lead the first.
+const g = await graph();
+const updated = lastUpdated();
+const sides = g.families.filter((f: any) => f.data.kind === 'side').sort((a: any, b: any) => (a.data.surname ?? '').localeCompare(b.data.surname ?? ''));
+const foot = [
+  { title: 'The family', links: [...sides.map((f: any) => [`/families/${f.id}`, f.data.name]), ['/families', g.families.length > 1 ? `All ${g.families.length} families` : 'Families'], ['/people', 'Everyone, A to Z'], ['/scrapbook', 'The scrapbook']] },
+  { title: 'Explore', links: [['/explore', 'Explore the family'], ['/places', 'Places'], ['/timeline', 'Timeline']] },
+  { title: 'The research', links: [['/research', 'How it is known'], ['/sources', 'Sources'], ['/topics', 'Research notes'], ['/help', 'How to help']] },
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <Mark />
+    <title>{title ? `${title} · ${NAME}` : TITLE}</title>
+    <script is:inline>document.documentElement.classList.add('js');</script>
+  </head>
+  <body class="rg">
+    <a class="rg-skip" href="#main">Skip to the page</a>
+    <div class="rg-page">
+      <header class="rg-mast">
+        <div class="rg-mast-bar">
+          <a class="rg-mast-name" href="/"><Name /></a>
+          <button class="rg-search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+            <span>Search</span>
+          </button>
+        </div>
+        <nav class="rg-label" aria-label="Sections">
+          {tabs.filter((t) => t.href !== '/').map((t) => <a href={t.href} aria-current={on(t.href) ? 'page' : undefined}>{t.wide ?? t.label}</a>)}
+        </nav>
+      </header>
+      <slot name="running" />
+      <main id="main" tabindex="-1">
+        <slot />
+      </main>
+      {contribute && <Contribute about={title} />}
+      <footer class="rg-foot">
+        <nav class="rg-foot-map" aria-label="Main pages">
+          {foot.map((c) => (
+            <section>
+              <h2>{c.title}</h2>
+              <ul>{c.links.map(([href, text]) => <li><a href={href}>{text}</a></li>)}</ul>
+            </section>
+          ))}
+        </nav>
+        <div class="rg-foot-line">
+          <p class="rg-foot-name"><a href="/"><Name /></a><span>A private family wiki</span></p>
+          {updated && <p class="rg-foot-when">Last updated <time datetime={updated}>{prettyDate(updated)}</time></p>}
+          <p class="rg-foot-out"><a href="/sign-out">Sign out on this device</a></p>
+        </div>
+      </footer>
+    </div>
+    <nav class="rg-tabs" aria-label="Sections">
+      {tabs.map((t) => (
+        <a href={t.href} aria-current={on(t.href) ? 'page' : undefined}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
+          <span>{t.label}</span>
+        </a>
+      ))}
+    </nav>
+    <Search />
+  </body>
+</html>
+
+<script>
+  import '../lib/readout';
+</script>

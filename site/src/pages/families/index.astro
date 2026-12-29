@@ -1,0 +1,156 @@
+---
+// The Families page. The two names lead, each as a large card of faces; then every family as a circle drawn to
+// its size, which doubles as a way in; then where the two meet: the marriage as the wiki holds it (the day, the
+// two of them as they were nearest that day, what was printed, any photograph of them together) and who has come
+// of it. Then every family that married in,
+// as a card whose picture is a mix of what the wiki holds for it: its portraits and group photographs, and a small
+// map of its places where the photographs run out.
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Bubbles from '../../components/Bubbles.astro';
+import Descent from '../../components/Descent.astro';
+import Meet from '../../components/Meet.astro';
+import PlaceMap from '../../components/PlaceMap.astro';
+import { JOIN, NAMES, plural, sideClass, SIDES, TWO } from '../../lib/family';
+import { span, thumb, year } from '../../lib/graph';
+import { model, within } from '../../lib/viz';
+const m = await model();
+const { g, totals } = m;
+const married = totals.families - SIDES.length;
+const [his, hers] = JOIN.map((id) => g.person[id]);
+const children = !his ? [] : g.childrenOf(his.id).filter((c: any) => c.data.parents.some((x: any) => x.id === hers.id));
+// Their marriage and the two of them are drawn by the Meet component, which the home page shares. Here follow
+// the other pictures of the two together: everything but a photograph dated to the wedding day, which Meet shows.
+const both = (x: any) => JOIN.length > 0 && JOIN.every((id) => x.data.people?.includes(id) || x.data.participants?.includes(id));
+const wed = g.events.find((e: any) => e.data.kind === 'marriage' && both(e));
+const together = g.media.filter((x: any) => both(x) && thumb(x)).sort((a: any, b: any) => (a.data.date ?? '9').localeCompare(b.data.date ?? '9'));
+const isPhoto = (x: any) => x.data.kind === 'portrait' || x.data.kind === 'group';
+const weddingPhoto = together.find((x: any) => isPhoto(x) && wed && x.data.date === wed.data.date);
+const keepsakes = together.filter((x: any) => x !== weddingPhoto);
+// The pictures on a card: a family's portraits and group photographs, one to a photograph, leaving out those the
+// wiki files under a person who is living.
+const pics = (x: any) => m.faces(x.f.data.people, { groups: true });
+const heads = SIDES.map((s) => ({ ...s, x: m.family[s.id], lines: m.linesOf(s.side), total: m.sideTotal(s.side) }));
+// The region most of a family's places lie in, for its small map; none if its places have no coordinates.
+const regionOf = (f: any) => {
+  const ps = f.data.places.map((id: string) => g.place[id]).filter((p: any) => p?.data.coordinates);
+  const ranked = m.regions.map((r: any) => ({ id: r.id, n: ps.filter((p: any) => within(r, p.data.coordinates)).length })).sort((a: any, b: any) => b.n - a.n);
+  return ranked[0]?.n ? ranked[0].id : null;
+};
+const placeNames = (f: any, k: number) => f.data.places.map((id: string) => g.place[id]?.data.name.split(',')[0]).filter(Boolean).filter((n: string, i: number, all: string[]) => all.indexOf(n) === i).slice(0, k);
+const title = married === 0 ? (TWO ? 'Two families' : `The ${SIDES[0].label} family`) : `${TWO ? 'Two families' : `The ${SIDES[0].label} family`}, and the ${married === 1 ? 'one' : married} that married into ${TWO ? 'them' : 'it'}`;
+const noPhoto = heads.flatMap((h) => h.lines).filter((x: any) => pics(x).length === 0).length;
+---
+<Base title="Families">
+  <PageHead kicker="Families" title={title} lede={`The ${NAMES} ${TWO ? 'names' : 'name'}${JOIN.length ? ', where they meet,' : ''} and every family a marriage brought in. Each has a page with its story, its tree, its places and its people.`} />
+  <nav class="rg-jump" aria-label="On this page"><div class="rg-in"><a href="#two">{TWO ? 'The two names' : 'The name'}</a>{married > 0 && <a href="#size">By size</a>}{his && <a href="#meet">Where they meet</a>}{heads.filter((h) => h.lines.length > 0).map((h) => <a href={`#${h.side}`}>{h.label} side</a>)}</div></nav>
+
+  <section class="rg-sec" id="two">
+    <div class="rg-in">
+      <div class="rg-duo">
+        {heads.map((h) => (
+          <article class={`rg-duo-card ${sideClass(h.side)}`}>
+            <a class="rg-duo-faces" href={`/families/${h.id}`} tabindex="-1" aria-hidden="true">
+              {pics(h.x).slice(0, 6).map((f: any) => <img src={f.small} alt="" loading="lazy" />)}
+            </a>
+            <div class="rg-duo-text">
+              <p class="kicker">{TWO ? 'One of the two families' : 'The family'}</p>
+              <h2><a href={`/families/${h.id}`}>{h.x.f.data.name}</a></h2>
+              <p class="rg-door-stats"><b>{h.total}</b> {plural(h.total, 'person', 'people')}{h.lines.length > 0 && <> · <b>{h.lines.length}</b> {plural(h.lines.length, 'family', 'families')} married in</>}{m.sideFrom(h.side) && <> · since <b>{m.sideFrom(h.side)}</b></>}</p>
+              <p>{h.x.f.data.summary}</p>
+              <a class="rg-btn" href={`/families/${h.id}`}>Open the {h.label} family</a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {married > 0 && <section class="rg-sec" id="size">
+    <div class="rg-in">
+      <p class="kicker">By size</p>
+      <h2 class="rg-sec-h">All {totals.families} families, sized by their people</h2>
+      <p class="rg-sec-sub">{TWO ? 'A ring for each of the two names. Inside it, the name itself and every family that married in.' : 'The largest circle is the name itself; the others are the families that married in.'}</p>
+      <Bubbles />
+    </div>
+  </section>}
+
+  {his && <section class="rg-sec rg-band" id="meet">
+    <div class="rg-in">
+      <Meet ask />
+
+      {keepsakes.length > 0 && (
+        <ul class="rg-meet-keeps">
+          {keepsakes.map((x: any) => (
+            <li>
+              <a href={`/scrapbook/${x.id}`}>
+                <img class:list={{ print: !isPhoto(x) }} src={thumb(x)} alt="" loading="lazy" />
+                <span><small>{isPhoto(x) ? 'Photograph' : 'In print'}{x.data.date && ` · ${year(x.data.date)}`}</small>{x.data.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {children.length > 0 && <h3 class="rg-meet-h">Their children and grandchildren</h3>}
+      <ul class="rg-meet-kids">
+        {children.map((c: any) => {
+          // A card's picture is a portrait of that person alone; a group photograph would repeat across brothers.
+          const f = [m.face(c.id)].find((x: any) => x?.item.data.kind === 'portrait'), wives = g.spousesOf(c.id), kids = g.childrenOf(c.id);
+          return (
+            <li>
+              <a class="rg-meet-kid" href={`/people/${c.id}`}>
+                {f ? <img src={f.small} alt="" loading="lazy" /> : <span class="mono" aria-hidden="true">{m.initials(c.data.name)}</span>}
+                <span><b>{c.data.name}</b><i>{span(c)}</i></span>
+              </a>
+              {wives.map((s: any) => <p class="rg-wed">married <a href={`/people/${s.id}`}>{s.data.name}</a></p>)}
+              {kids.length > 0 && <ul class="rg-lineage rg-descent">{kids.map((k: any) => <Descent id={k.id} />)}</ul>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </section>}
+
+  {heads.filter((h) => h.lines.length > 0).map((h, i) => (
+    <section class:list={['rg-sec', sideClass(h.side), { 'rg-band': i % 2 === 1 }]} id={h.side}>
+      <div class="rg-in">
+        <p class="kicker">{h.label} side</p>
+        <h2 class="rg-sec-h">{h.lines.length} {plural(h.lines.length, 'family', 'families')} married into the {h.label} family</h2>
+        <p class="rg-sec-sub">The largest first. Each card shows what the wiki holds of that family: its portraits where there are any, and a map of its places.</p>
+        <ul class="rg-fcards">
+          {h.lines.map((x: any) => {
+            const faces = pics(x).slice(0, 3), region = regionOf(x.f), names = placeNames(x.f, 3);
+            return (
+              <li>
+                <a class="rg-fcard" href={`/families/${x.f.id}`}>
+                  <span class:list={['rg-fcard-art', `n${faces.length}`]}>
+                    {faces.map((f: any) => <img src={f.small} alt="" loading="lazy" />)}
+                    {faces.length < 3 && region && <PlaceMap only={x.f.data.places} region={region} plain readout={false} labels={faces.length ? 0 : 2} w={faces.length === 2 ? 150 : faces.length === 1 ? 260 : 400} h={190} pad={faces.length ? 22 : 36} />}
+                    {faces.length === 0 && !region && <span class="rg-fcard-names">{names.join(' · ')}</span>}
+                  </span>
+                  <b>{x.f.data.name}</b>
+                  <i>{x.count} {plural(x.count, 'person', 'people')}{x.from && ` · ${x.from}–${x.until}`}</i>
+                  <span class="rg-fcard-sum">{x.f.data.summary}</span>
+                  {names.length > 0 && <span class="rg-fcard-places">{names.join(' · ')}</span>}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  ))}
+
+  <section class="rg-sec">
+    <div class="rg-in">
+      <p class="kicker">Other ways to see them</p>
+      <h2 class="rg-sec-h">{totals.families > 1 ? `The same ${totals.families} families` : 'The same family'}, by year and by place</h2>
+      <ul class="rg-lists">
+        <li><a href="/explore#year"><b>By year</b><i>How far back each family is known</i></a></li>
+        <li><a href="/explore#place"><b>By place</b><i>Where {TWO ? 'each side' : 'the family'} lived, on a map</i></a></li>
+      </ul>
+      {noPhoto > 0 && <p class="rg-sec-sub">{noPhoto} of these families have no photograph yet, so their cards show a map alone.</p>}
+    </div>
+  </section>
+</Base>

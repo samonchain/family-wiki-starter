@@ -1,0 +1,20 @@
+---
+// Where one place lies: a small map centred on it, with the coast, the state lines, and the family's other places
+// about it, each of which can be opened. Drawn at build time; no map service is called.
+import { locator } from '../lib/viz';
+const { place } = Astro.props;
+const W = 440, H = 330;
+const map = locator(place, W, H);
+---
+{map && (
+  <figure class="rg-fig rg-map rg-locator">
+    <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`Map: where ${place.data.name} lies`}>
+      <path class="land" d={map.land} />
+      {map.borders && <path class="border" d={map.borders} />}
+      {map.near.map((n: any) => <a href={`/places/${n.p.id}`}><title>{n.p.data.name}</title><circle class="hit" cx={n.x} cy={n.y} r="12" /><circle class="pt" cx={n.x} cy={n.y} r="4" />{n.label && <text class="nb" x={n.x + 8} y={n.y + 5}>{n.label}</text>}</a>)}
+      <circle class="here-ring" cx={map.x} cy={map.y} r="14" /><circle class="here" cx={map.x} cy={map.y} r="7" />
+      <text class="lb" x={map.x + 19} y={map.y + 6}>{place.data.name.split(',')[0].replace(/\s*\(.*/, '')}</text>
+    </svg>
+    <figcaption>{map.near.length > 0 ? 'The smaller dots are other places in the wiki. ' : ''}Its position is approximate.</figcaption>
+  </figure>
+)}

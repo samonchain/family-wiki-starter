@@ -1,0 +1,7 @@
+---
+// The family's name, with any ampersand in it set in italic, as the masthead and the home page's title have it.
+import { NAME, nameParts } from '../lib/family';
+const { text = NAME } = Astro.props;
+const parts = nameParts(text);
+---
+{parts.map((p, i) => <Fragment>{i > 0 && <Fragment>{' '}<i>&amp;</i>{' '}</Fragment>}{p}</Fragment>)}

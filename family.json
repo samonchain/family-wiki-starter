@@ -1,0 +1,12 @@
+{
+  "sample": true,
+  "title": "The Lindqvist & Kilbride family",
+  "name": "Lindqvist & Kilbride",
+  "short_name": "L & K Family",
+  "sides": [
+    { "id": "lindqvist", "label": "Lindqvist", "page": "lindqvist-family" },
+    { "id": "kilbride", "label": "Kilbride", "page": "kilbride-family" }
+  ],
+  "join": ["walter-lindqvist", "rose-kilbride-lindqvist"],
+  "keeper": { "name": "Helen", "pronoun": "she", "email": "helen@example.com" }
+}

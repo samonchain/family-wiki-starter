@@ -1,0 +1,68 @@
+---
+// An event: when and where it was, what is known of it with how sure that is beside it, who was there, and the
+// papers and pictures its text points at.
+import Base from '../../layouts/Base.astro';
+import Glance from '../../components/Glance.astro';
+import Moments from '../../components/Moments.astro';
+import PageHead from '../../components/PageHead.astro';
+import PeopleList from '../../components/PeopleList.astro';
+import Shots from '../../components/Shots.astro';
+import { bodyOf, captureTitle, graph, prettyDate } from '../../lib/graph';
+export async function getStaticPaths() {
+  const g = await graph();
+  return g.events.map((e: any) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props;
+const g = await graph();
+const d = e.data;
+const place = g.place[d.place];
+const people = g.named(d.participants);
+const pictures = g.shownIn(e);
+// What else happened to the same people, for the way on.
+const others = g.events.filter((x: any) => x !== e && x.data.participants.some((id: string) => d.participants.includes(id))).sort((a: any, b: any) => a.data.date.localeCompare(b.data.date));
+---
+<Base title={d.name}>
+  <PageHead kicker={d.kind} title={d.name} trail={[['Explore', '/explore'], ['Timeline', '/timeline']]}>
+    <p class="rg-flede">{prettyDate(d.date)}{place && <> · <a href={`/places/${d.place}`}>{place.data.name}</a></>}</p>
+  </PageHead>
+
+  <section class="rg-sec rg-band">
+    <div class="rg-in rg-spread">
+      <article class="rg-body" set:html={bodyOf(e)} />
+      <Glance rows={[
+        ['How sure', { conf: d.confidence }],
+        [d.sources.length === 1 ? 'Source' : 'Sources', d.sources.map((id: string) => g.source[id]).filter(Boolean).map((s: any) => ({ text: s.data.name ?? captureTitle(s), href: `/sources/${s.id}` }))],
+      ]} />
+    </div>
+  </section>
+
+  {people.length > 0 && (
+    <section class="rg-sec">
+      <div class="rg-in">
+        <p class="kicker">The people</p>
+        <h2 class="rg-sec-h">Who it concerns</h2>
+        <PeopleList people={people} />
+      </div>
+    </section>
+  )}
+
+  {pictures.length > 0 && (
+    <section class="rg-sec rg-band">
+      <div class="rg-in">
+        <p class="kicker">From the scrapbook</p>
+        <h2 class="rg-sec-h">Pictures and papers</h2>
+        <Shots items={pictures} />
+      </div>
+    </section>
+  )}
+
+  {others.length > 0 && (
+    <section class:list={['rg-sec', { 'rg-band': pictures.length === 0 }]}>
+      <div class="rg-in">
+        <p class="kicker">Before and after</p>
+        <h2 class="rg-sec-h">What else happened to {people.length === 1 ? 'them' : 'these people'}</h2>
+        <Moments events={others} />
+      </div>
+    </section>
+  )}
+</Base>

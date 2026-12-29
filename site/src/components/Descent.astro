@@ -1,0 +1,16 @@
+---
+// One person in a list of descendants: their name, whom they married, and their children beneath them.
+// One <li>; it calls itself for each child. Put it inside <ul class="rg-lineage">.
+import { graph, span } from '../lib/graph';
+const { id } = Astro.props;
+const g = await graph();
+const p = g.person[id];
+const role = p.data.sex === 'm' ? 'Son' : p.data.sex === 'f' ? 'Daughter' : 'Child';
+const children = g.childrenOf(id), spouses = g.spousesOf(id);
+---
+<li>
+  <small>{role}</small>
+  <a href={`/people/${id}`}>{p.data.name}</a> <i>{span(p)}</i>
+  {spouses.map((s: any) => <div class="rg-wed">married <a href={`/people/${s.id}`}>{s.data.name}</a></div>)}
+  {children.length > 0 && <ul>{children.map((c: any) => <Astro.self id={c.id} />)}</ul>}
+</li>

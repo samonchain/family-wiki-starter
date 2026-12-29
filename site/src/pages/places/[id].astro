@@ -1,0 +1,98 @@
+---
+// A place, or a cemetery. What the wiki says of it with a small map beside it; then everyone tied to it, once each,
+// with what happened to them there; then its events, its cemeteries or its stones, and the firms and schools in it.
+import Base from '../../layouts/Base.astro';
+import Glance from '../../components/Glance.astro';
+import Locator from '../../components/Locator.astro';
+import Moments from '../../components/Moments.astro';
+import PageHead from '../../components/PageHead.astro';
+import PeopleList from '../../components/PeopleList.astro';
+import Shots from '../../components/Shots.astro';
+import { bodyOf, graph } from '../../lib/graph';
+export async function getStaticPaths() {
+  const g = await graph();
+  return g.places.map((e: any) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props;
+const g = await graph();
+const isCemetery = e.data.kind === 'cemetery';
+const town = e.data.within ? g.place[e.data.within] : undefined;
+const at = (p: any, key: string) => (isCemetery ? key === 'buried' && p.data.buried?.cemetery === e.id : p.data[key]?.place === e.id);
+const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
+const first = (p: any) => p.data.born?.date ?? p.data.died?.date ?? '9999';
+const people = g.people
+  .map((p: any) => ({ p, did: ['born', 'died', 'buried'].filter((k) => at(p, k)) }))
+  .filter((x: any) => x.did.length)
+  .sort((a: any, b: any) => first(a.p).localeCompare(first(b.p)))
+  .map((x: any) => ({ p: x.p, note: isCemetery ? '' : `${and(x.did)} here` }));
+const count = (key: string) => g.people.filter((p: any) => at(p, key)).length;
+const cemeteries = g.places.filter((x: any) => x.data.within === e.id && x.data.kind === 'cemetery');
+const buriedIn = (c: any) => g.people.filter((p: any) => p.data.buried?.cemetery === c.id).length;
+const lying = new Set(people.map((x: any) => x.p.id));
+// A cemetery shows the stones of the people buried in it; every place shows what its own text points at.
+const stones = isCemetery ? g.media.filter((m: any) => m.data.kind === 'gravestone' && (m.data.people ?? []).some((x: string) => lying.has(x))) : [];
+const pictures = [...new Set([...stones, ...g.shownIn(e)])];
+const events = g.events.filter((x: any) => x.data.place === e.id).sort((a: any, b: any) => a.data.date.localeCompare(b.data.date));
+const orgs = g.organizations.filter((o: any) => o.data.place === e.id);
+const sources = (e.data.sources ?? []).map((id: string) => g.source[id]).filter(Boolean);
+const mapped = e.data.coordinates ? e : town?.data.coordinates ? town : null;
+const bands = [true, people.length, events.length, pictures.length, cemeteries.length || orgs.length].map(Boolean);
+const sec = (i: number) => ['rg-sec', { 'rg-band': bands.slice(0, i).filter(Boolean).length % 2 === 0 }];
+---
+<Base title={e.data.name}>
+  <PageHead kicker={isCemetery ? 'Cemetery' : 'Place'} title={e.data.name}
+    trail={[['Explore', '/explore'], ['Places', '/places'], ...(town ? [[town.data.name, `/places/${town.id}`] as [string, string]] : [])]}
+    stats={isCemetery ? [people.length && ['Buried here', people.length]] : [count('born') && ['Born here', count('born')], count('died') && ['Died here', count('died')], count('buried') && ['Buried here', count('buried')], events.length && ['Events', events.length]]} />
+
+  <section class:list={sec(0)}>
+    <div class="rg-in rg-spread">
+      <article class="rg-body" set:html={bodyOf(e)} />
+      <Glance rows={[['Town', town && { text: town.data.name, href: `/places/${town.id}` }], ['Sources', sources.map((s: any) => ({ text: s.data.name, href: `/sources/${s.id}` }))]]}>
+        {mapped && <Locator place={mapped} />}
+      </Glance>
+    </div>
+  </section>
+
+  {people.length > 0 && (
+    <section class:list={sec(1)}>
+      <div class="rg-in">
+        <p class="kicker">The people</p>
+        <h2 class="rg-sec-h">{isCemetery ? 'Who is buried here' : `${people.length} ${people.length === 1 ? 'person' : 'people'} of this place`}</h2>
+        <PeopleList people={people} />
+      </div>
+    </section>
+  )}
+
+  {events.length > 0 && (
+    <section class:list={sec(2)}>
+      <div class="rg-in">
+        <p class="kicker">Moments</p>
+        <h2 class="rg-sec-h">What happened here</h2>
+        <Moments events={events} />
+      </div>
+    </section>
+  )}
+
+  {pictures.length > 0 && (
+    <section class:list={sec(3)}>
+      <div class="rg-in">
+        <p class="kicker">From the scrapbook</p>
+        <h2 class="rg-sec-h">{isCemetery ? 'The stones' : 'Pictures and papers'}</h2>
+        <Shots items={pictures} />
+      </div>
+    </section>
+  )}
+
+  {(cemeteries.length > 0 || orgs.length > 0) && (
+    <section class:list={sec(4)}>
+      <div class="rg-in">
+        <p class="kicker">Also here</p>
+        <h2 class="rg-sec-h">{[cemeteries.length && 'Cemeteries', orgs.length && 'Firms and schools'].filter(Boolean).join(', ').replace(', Firms', ', firms')}</h2>
+        <ul class="rg-chips">
+          {cemeteries.map((c: any) => <li><a href={`/places/${c.id}`}>{c.data.name.split(',')[0]}{buriedIn(c) > 0 && <i>{buriedIn(c)}</i>}</a></li>)}
+          {orgs.map((o: any) => <li><a href={`/organizations/${o.id}`}>{o.data.name}</a></li>)}
+        </ul>
+      </div>
+    </section>
+  )}
+</Base>

@@ -1,0 +1,14 @@
+---
+import { sideClass, SIDES, TWO } from '../lib/family';
+// The family side, as three choices side by side with the chosen one filled in. The same on every page that has it.
+// A wiki of one family has nothing to choose: the choice is still on the page, for the scripts that read it, unseen.
+const { name = 'side' } = Astro.props;
+---
+<div class="rg-side" role="radiogroup" aria-labelledby={`${name}-h`} data-side-choice style={TWO ? undefined : 'display:none'}>
+  <span class="rg-label" id={`${name}-h`}>Family side</span>
+  <div class="rg-side-opts">
+    {[['', 'Both'], ...SIDES.map((s) => [s.side, s.label])].map(([v, text]) => (
+      <label class:list={[sideClass(v)]}><input type="radio" name={name} value={v} checked={!v} /><span>{v && <i></i>}{text}</span></label>
+    ))}
+  </div>
+</div>

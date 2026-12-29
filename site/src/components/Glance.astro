@@ -1,0 +1,14 @@
+---
+// The margin beside a page's text: its facts at a glance, each a name over what it is. A row is [name, content],
+// and content is a string, a link { text, href }, a confidence { conf }, or a list of those. Empty rows are left out.
+import Conf from './Conf.astro';
+import { confLevel } from '../lib/graph';
+const { rows } = Astro.props as { rows: any[] };
+const kept = rows.filter((r) => r && r[1] && (!Array.isArray(r[1]) || r[1].length)).map(([k, v]) => [k, [v].flat()]);
+---
+<aside class="rg-glance" aria-label="At a glance">
+  <dl>
+    {kept.map(([k, vs]: any) => <><dt>{k}</dt>{vs.map((v: any) => <dd>{v.conf ? (confLevel(v.conf) ? <Conf text={v.conf} /> : v.conf) : v.href ? <a href={v.href}>{v.text}</a> : v}</dd>)}</>)}
+  </dl>
+  <slot />
+</aside>

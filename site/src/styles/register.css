@@ -1,0 +1,1035 @@
+/* Register: the look of the family archive. A printed family register: one serif, hairline rules,
+   one accent. Every colour, family and space is a token; every Register class starts "rg-".
+
+   Written phone-first. Most of the family read this on a phone, some with weak eyesight, so the
+   plain rules below are the phone: one column, 20px text, nothing smaller than 13px, and rows you
+   can tap. Wider screens add to that at 720px (the menu opens out, tables and charts spread) and
+   at 900px (the text column gains its margin). */
+
+:root {
+  --ground: #f3ecdd; --surface: #faf6ec; --surface-sunk: #e9e0cc;
+  --ink: #1f1a14; --ink-muted: #5a5044; --rule: #8a7d68;
+  --accent: #7a1f1f; --on-accent: #faf6ec; --accent-2: #2f4a3c;
+  --photo-mat: #faf6ec;
+  /* Every small picture on the site is given one tone, so scans of every age sit together. A scrapbook item's own page
+     and the viewer show the original untouched. */
+  --photo-tone: grayscale(1) sepia(0.28) contrast(1.04);
+  --conf-solid: var(--ink); --conf-family: var(--accent); --conf-open: var(--ink-muted);
+  --font-register: 'EB Garamond Variable', 'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px; --space-16: 64px;
+  /* Type sizes. Garamond runs small, so these are a step larger than a sans would need. */
+  --t-body: 20px; --lh-body: 31px;      /* reading text */
+  --t-table: 18px; --lh-table: 27px;    /* tables and lists */
+  --t-small: 16px; --lh-small: 23px;    /* captions, places, sources */
+  --t-label: 13px;                      /* letterspaced capitals: the smallest text on the site */
+  --tap: 48px;                          /* the least height of anything meant to be tapped */
+  --gutter: clamp(20px, 5vw, 96px);
+  /* Names the tree chart still uses, until it is redrawn in Register. */
+  --card: var(--surface); --line: var(--rule); --soft: var(--ink-muted); --ghost: var(--ink-muted);
+  --sans: var(--font-register);
+  /* The two sides in charts and on cards. The green and red above are too alike for a red-green colour-blind reader
+     (ΔE 5.5 where 8 is wanted); this blue and brick are well apart (17.7) and keep 3:1 against the paper. */
+  --side-1: #3b6ea5; --side-2: #b5522d; --viz: var(--ink-muted);
+}
+@media (min-width: 900px) {
+  :root { --t-body: 19px; --lh-body: 29px; --t-table: 17px; --lh-table: 25px; --t-small: 15px; --lh-small: 21px; --t-label: 12px; }
+}
+
+html { background: var(--ground); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 72px; }
+.rg { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font-register); font-size: var(--t-body); line-height: var(--lh-body); font-variant-numeric: oldstyle-nums; -webkit-font-smoothing: antialiased; }
+.rg *, .rg *::before, .rg *::after { box-sizing: border-box; }
+.rg a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.rg a:hover { color: var(--accent); text-decoration-color: var(--accent); }
+.rg a:focus-visible, .rg button:focus-visible, .rg summary:focus-visible, .rg input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rg img { max-width: 100%; height: auto; }
+
+.rg-page { padding: 0 var(--gutter) var(--space-12); }
+.rg-page > main { padding-top: var(--space-6); outline: none; }
+/* One measure for every page. Text in a band is held to it by .rg-in; text on plain paper by .rg-col. */
+.rg-col, .rg-colophon, .rg-foot { max-width: calc(1160px - 2 * var(--gutter)); margin-left: auto; margin-right: auto; }
+.rg .rg-measure { max-width: 700px; }
+.rg-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rg .rg-skip { position: fixed; left: var(--space-2); top: -80px; z-index: 30; padding: var(--space-3) var(--space-4); background: var(--ink); color: var(--ground); }
+.rg .rg-skip:focus { top: var(--space-2); }
+.rg-label { font-size: calc(var(--t-label) + 1px); line-height: 20px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; font-variant-numeric: lining-nums; }
+.rg-sc { font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-weight: 500; }
+.rg-gap { color: var(--accent); }
+
+/* Shown on one side of a width only. Used where a phone needs a different drawing, not a smaller one. */
+@media (max-width: 719.98px) { .from-720 { display: none !important; } }
+@media (min-width: 720px) { .below-720 { display: none !important; } }
+@media (max-width: 899.98px) { .from-900 { display: none !important; } }
+@media (min-width: 900px) { .below-900 { display: none !important; } }
+@media (max-width: 1099.98px) { .from-1100 { display: none !important; } }
+@media (min-width: 1100px) { .below-1100 { display: none !important; } }
+
+/* Masthead. On a phone: a bar that stays at the top with the name and Search; the sections are the tabs at the
+   foot of the screen. From 720px the name is centred with the four sections in a row under it. */
+.rg-mast { position: sticky; top: 0; z-index: 10; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); background: var(--ground); }
+.rg-mast-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 60px; }
+.rg a.rg-mast-name { font-size: 14px; line-height: 24px; letter-spacing: 0.14em; white-space: nowrap; text-transform: uppercase; font-weight: 500; text-decoration: none; padding: var(--space-3) 0; }
+.rg-mast-name i { color: var(--accent); letter-spacing: 0; font-size: 19px; padding: 0 4px 0 1px; text-transform: none; }
+.rg-mast nav { display: none; }
+.rg-mast::after { content: ""; display: block; height: 4px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+@media (min-width: 720px) {
+  .rg-mast { position: static; max-width: calc(1160px - 2 * var(--gutter)); margin: 0 auto; padding: var(--space-8) 0 0; text-align: center; }
+  .rg-mast-bar { display: block; position: relative; min-height: 0; }
+  .rg a.rg-mast-name { display: inline-block; padding: 0; font-size: 17px; line-height: 29px; letter-spacing: 0.32em; }
+  .rg-mast-name i { font-size: 22px; padding: 0 6px 0 2px; }
+  .rg-mast nav { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-8); margin-top: var(--space-3); color: var(--ink-muted); }
+  .rg .rg-mast nav a { padding-bottom: 2px; border-bottom: 1px solid transparent; text-decoration: none; }
+  .rg .rg-mast nav a:hover { color: var(--ink); }
+  .rg .rg-mast nav a[aria-current] { color: var(--ink); border-bottom-color: var(--accent); }
+  .rg-mast::after { margin-top: var(--space-4); }
+}
+
+/* The phone's tabs: the five sections at the foot of the screen, always in reach of a thumb, each with its word.
+   The page ends clear of them. */
+.rg-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--ground); border-top: 1px solid var(--rule); }
+.rg .rg-tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 64px; margin-top: -1px; border-top: 3px solid transparent; text-decoration: none; font-size: 14px; line-height: 18px; font-weight: 500; color: var(--ink-muted); }
+.rg .rg-tabs a[aria-current] { color: var(--accent); border-top-color: var(--accent); }
+.rg-tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+@media (max-width: 719.98px) { .rg-page { padding-bottom: calc(64px + env(safe-area-inset-bottom) + var(--space-8)); } }
+@media (min-width: 720px) { .rg-tabs { display: none; } }
+@media print { .rg-tabs { display: none; } }
+
+/* The foot of every page: three short groups of links. One column on a phone, with the links two abreast; three
+   columns from 720px. */
+.rg-foot { margin-top: var(--space-12); }
+/* Its two rules are the masthead's: a pair of hairlines. */
+.rg-foot::before, .rg-foot-line::before { content: ""; display: block; height: 4px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.rg-foot-map { display: grid; gap: var(--space-6) var(--space-8); padding-top: var(--space-6); }
+.rg .rg-foot h2 { margin: 0 0 var(--space-1); font-size: var(--t-label); line-height: 18px; font-weight: 600; font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-muted); }
+.rg-foot ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.rg .rg-foot li a { display: flex; align-items: center; min-height: var(--tap); font-size: var(--t-table); line-height: 22px; text-decoration: none; }
+.rg .rg-foot li a:hover { text-decoration: underline; }
+/* The closing line: the name and what the site is in the middle, when it last changed on the left, the way out on
+   the right (the gate, worker/gate.js, answers it). On a phone the three are stacked and centred. */
+.rg-foot-line { display: grid; justify-items: center; gap: var(--space-1); margin-top: var(--space-6); text-align: center; font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-muted); }
+.rg-foot-line::before { width: 100%; margin-bottom: var(--space-4); }
+.rg-foot-line p { margin: 0; }
+.rg .rg-foot-name a { display: block; padding: var(--space-1) 0; font-size: 19px; line-height: 29px; letter-spacing: 0.3em; margin-right: -0.3em; text-transform: uppercase; font-weight: 400; text-decoration: none; color: var(--ink); }
+.rg-foot-name a i { color: var(--accent); letter-spacing: 0; font-size: 25px; padding: 0 6px 0 2px; text-transform: none; }
+.rg-foot-name span { display: block; font-style: italic; font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-foot-when { margin-top: var(--space-3); font-variant-numeric: lining-nums; }
+.rg .rg-foot-out a { display: inline-flex; align-items: center; min-height: var(--tap); }
+@media (min-width: 720px) {
+  .rg-foot-map { grid-template-columns: repeat(3, 1fr); }
+  .rg-foot ul { grid-template-columns: 1fr; }
+  .rg .rg-foot li a { min-height: 36px; }
+  .rg-foot-line { grid-template-columns: 1fr auto 1fr; align-items: end; column-gap: var(--space-6); }
+  .rg-foot-line::before { grid-column: 1 / -1; }
+  .rg-foot-name { grid-column: 2; grid-row: 2; }
+  .rg-foot-when { grid-column: 1; grid-row: 2; justify-self: start; margin: 0 0 3px; }
+  .rg-foot-out { grid-column: 3; grid-row: 2; justify-self: end; }
+  .rg .rg-foot-out a { min-height: 0; margin-bottom: 3px; }
+}
+
+/* A profile's head: the name, dates and summary, with the portrait beside them from 900px. The jump bar follows it. */
+.rg-head { padding: var(--space-3) 0 var(--space-8); }
+@media (min-width: 900px) {
+  .rg-head { display: grid; grid-template-columns: minmax(0, 640px) 304px; grid-template-rows: auto 1fr; grid-template-areas: "name plate" "intro plate"; column-gap: var(--space-16); justify-content: space-between; }
+  .rg-head > * { min-width: 0; }
+  .rg-head-name { grid-area: name; }
+  .rg-head-plate { grid-area: plate; }
+  .rg-head-intro { grid-area: intro; }
+}
+
+/* The spread: one column on a phone; from 900px a text column with a margin beside it */
+.rg-spread > aside { margin-top: var(--space-8); }
+@media (min-width: 900px) {
+  .rg-spread { display: grid; grid-template-columns: minmax(0, 640px) 304px; column-gap: var(--space-16); justify-content: space-between; align-items: start; }
+  .rg-spread > * { min-width: 0; }
+  .rg-spread > aside { margin-top: 0; }
+  .rg-page > main { padding-top: var(--space-8); }
+}
+.rg-title, .rg h1 { margin: 0; font-size: clamp(36px, 9.5vw, 56px); line-height: 1.04; font-weight: 500; letter-spacing: -0.005em; overflow-wrap: break-word; }
+.rg-aka { margin: var(--space-2) 0 0; font-style: italic; font-size: 21px; color: var(--ink-muted); }
+.rg-dates { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; column-gap: var(--space-4); row-gap: var(--space-1); margin: var(--space-4) 0 0; font-size: var(--t-table); line-height: var(--lh-table); font-variant-numeric: oldstyle-nums; }
+.rg-dates > div { display: contents; }
+.rg-dates dt { font-size: var(--t-label); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); }
+.rg-dates dd { margin: 0; }
+.rg-dates .rg-place { display: block; }
+.rg-dates > .tag { grid-column: 2; justify-self: start; }
+@media (min-width: 720px) {
+  .rg-dates .rg-place { display: inline; }
+  .rg-dates .rg-when + .rg-place::before { content: ' · '; color: var(--ink-muted); }
+}
+.rg-h--story { margin-top: 0; }
+.rg-h, .rg h2 { margin: var(--space-8) 0 var(--space-3); font-size: 24px; line-height: 30px; font-weight: 600; font-style: italic; }
+.rg h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--t-body); line-height: var(--lh-body); font-weight: 600; }
+.rg .rg-mh { margin: var(--space-6) 0 var(--space-2); font-size: var(--t-label); line-height: 18px; font-weight: 600; font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-muted); }
+@media (min-width: 900px) { .rg-h, .rg h2 { font-size: 22px; line-height: 28px; } }
+
+/* Prose: the story first, with a drop cap; then the rest of the page as written in the wiki */
+.rg-prose { margin-top: var(--space-6); hyphens: auto; -webkit-hyphens: auto; }
+.rg-prose::after { content: ""; display: block; clear: both; }
+.rg-prose p { margin: 0; }
+.rg-prose p + p, .rg-prose--more > p:first-child { text-indent: 1.4em; }
+.rg-prose:not(.rg-prose--more):not(.rg-prose--story) > p:first-child::first-letter { float: left; font-size: 88px; line-height: 70px; padding: 6px 8px 0 0; color: var(--accent); font-weight: 500; text-transform: uppercase; }
+@media (min-width: 900px) { .rg-prose { text-align: justify; } }
+.rg-body > :first-child { margin-top: 0; }
+.rg-body p { margin: 0 0 var(--space-3); }
+.rg-body [hidden] { display: none; }
+.rg-body img { border: 1px solid var(--rule); padding: var(--space-2); background: var(--photo-mat); }
+.rg code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.78em; overflow-wrap: anywhere; font-variant-numeric: lining-nums; }
+.rg pre { padding: var(--space-3) var(--space-4); border: 1px solid var(--rule); background: var(--surface); font-size: 16px; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rg pre code { font-size: inherit; }
+.rg-body ul:has(> li > input[type="checkbox"]) { padding-left: 0; list-style: none; }
+.rg-body li:has(> input[type="checkbox"]) { position: relative; padding-left: 30px; margin-bottom: var(--space-3); }
+.rg-body li > input[type="checkbox"] { position: absolute; left: 0; top: 7px; width: 16px; height: 16px; margin: 0; accent-color: var(--accent-2); }
+.rg-body ul, .rg-body ol { margin: 0 0 var(--space-3); padding-left: 1.2em; }
+.rg-body li { margin-bottom: var(--space-1); }
+.rg blockquote { margin: var(--space-4) 0; padding: 0 0 0 var(--space-4); border-left: 1px solid var(--rule); color: var(--ink-muted); }
+
+/* Children, numbered as in a printed genealogy */
+.rg-issue { margin: 0; padding: 0; list-style: none; }
+.rg-issue li { display: grid; grid-template-columns: 2.2em 1fr; padding: var(--space-1) 0; }
+.rg-issue li > :first-child { color: var(--ink-muted); font-style: italic; text-align: right; padding-right: 0.7em; }
+.rg-issue i { color: var(--ink-muted); }
+
+/* Confidence: always the word, with a mark whose shape differs by level */
+.rg-conf { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-label); line-height: 18px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; font-style: normal; white-space: nowrap; font-variant-numeric: lining-nums; color: var(--ink); }
+.rg-conf::before { content: ""; flex: none; width: 9px; height: 9px; border: 1.5px solid var(--conf-solid); background: var(--conf-solid); }
+.rg-conf--high::before { background: linear-gradient(90deg, var(--conf-solid) 50%, transparent 50%); }
+.rg-conf--low, .rg-conf--inference, .rg-conf--none { color: var(--conf-open); }
+.rg-conf--low::before { background: none; border-color: var(--conf-open); }
+.rg-conf--inference::before { background: none; border-color: var(--conf-open); transform: rotate(45deg) scale(0.86); }
+.rg-conf--none::before { background: none; border: 1.5px dotted var(--conf-open); }
+.rg-conf--family-knowledge, .rg-conf--family-account { color: var(--conf-family); }
+.rg-conf--family-knowledge::before { border-radius: 50%; background: var(--conf-family); border-color: var(--conf-family); }
+.rg-conf--family-account::before { border-radius: 50%; background: none; border-color: var(--conf-family); }
+
+/* Tables are set as book tables: heavy rules top and bottom, hairlines between, no verticals */
+.rg table { width: 100%; margin: var(--space-3) 0 var(--space-6); border-collapse: collapse; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg th { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--rule); font-size: var(--t-label); line-height: 18px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-muted); }
+.rg td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--surface-sunk); vertical-align: top; }
+.rg tr:last-child td { border-bottom: 0; }
+.rg th:last-child, .rg td:last-child { padding-right: 0; }
+.rg td:first-child { font-weight: 600; }
+.rg-src { display: block; font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); overflow-wrap: anywhere; }
+.rg-src em, .rg-src i { font-style: normal; }
+.scroll { overflow-x: auto; }
+/* A facts table on a phone: each fact is a block, its name over what we know over how sure we are. */
+@media (max-width: 719.98px) {
+  .rg-facts, .rg-facts tbody, .rg-facts tr, .rg-facts td { display: block; }
+  .rg-facts thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rg-facts tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--surface-sunk); }
+  .rg-facts tr:last-child { border-bottom: 0; }
+  .rg-facts td { padding: 0; border: 0; }
+  .rg-facts td:first-child { font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: var(--t-body); color: var(--accent); }
+  .rg-facts td:last-child { margin-top: var(--space-2); }
+  .rg-facts td:empty { display: none; }
+}
+@media (min-width: 720px) {
+  .rg th, .rg td { padding-right: var(--space-4); }
+  .rg td:first-child { white-space: nowrap; }
+  .rg-facts th:nth-child(1) { width: 16%; }
+  .rg-facts th:nth-child(2) { width: 44%; }
+  .rg-facts td:first-child { font-variant-caps: all-small-caps; letter-spacing: 0.06em; white-space: normal; }
+}
+
+/* Chronology: one life, in order. On a phone the date sits over its sentence; from 720px it stands in its own column. */
+.rg-chron { --rail: 24px; margin: 0; padding: 0; list-style: none; }
+.rg-chron li { position: relative; display: grid; grid-template-columns: var(--rail) 1fr; padding-bottom: var(--space-4); }
+.rg-chron li::after { content: ""; position: absolute; left: 4px; top: 18px; bottom: -14px; border-left: 1px solid var(--rule); }
+.rg-chron li:last-child { padding-bottom: 0; }
+.rg-chron li:last-child::after { display: none; }
+.rg-chron-yr { grid-column: 2; grid-row: 1; font-weight: 600; font-variant-numeric: lining-nums; }
+.rg-chron-yr small { margin-left: var(--space-2); font-size: var(--t-small); font-weight: 400; font-style: italic; color: var(--ink-muted); }
+.rg-chron-pt { grid-column: 1; grid-row: 1; position: relative; z-index: 1; width: 9px; height: 9px; margin-top: 11px; background: var(--ink); border: 1.5px solid var(--ink); }
+.rg-chron-what { grid-column: 2; grid-row: 2; }
+.rg-chron-where { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-muted); }
+.rg-chron .is-kin .rg-chron-pt { background: var(--ground); }
+.rg-chron .is-gap .rg-chron-pt { background: var(--ground); border: 1.5px dotted var(--conf-open); }
+.rg-chron .is-gap .rg-chron-yr, .rg-chron .is-gap .rg-chron-what { color: var(--ink-muted); font-style: italic; }
+@media (min-width: 720px) {
+  .rg-chron li { grid-template-columns: 96px 32px 1fr; padding-bottom: var(--space-3); }
+  .rg-chron li::after { left: 111.5px; top: 16px; bottom: -16px; }
+  .rg-chron-yr { grid-column: 1; text-align: right; font-weight: 400; font-variant-numeric: oldstyle-nums; }
+  .rg-chron-yr small { display: block; margin: -4px 0 0; }
+  .rg-chron-pt { grid-column: 2; justify-self: center; margin-top: 10px; }
+  .rg-chron-what { grid-column: 3; grid-row: 1; }
+}
+
+/* Ancestry on a phone: an indented list, each parent under their child */
+.rg-lineage, .rg-lineage ul { margin: 0; padding: 0; list-style: none; }
+.rg-lineage ul { margin: var(--space-1) 0 0 4px; padding-left: var(--space-4); border-left: 1px solid var(--rule); }
+.rg-lineage li { padding: var(--space-2) 0; }
+.rg-lineage li li:last-child { padding-bottom: 0; }
+.rg-lineage small { display: block; font-size: var(--t-label); line-height: 18px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); }
+.rg-lineage--tree { margin-top: var(--space-6); }
+.rg-lineage--tree ul { padding-left: var(--space-3); }
+.rg-lineage i { margin-left: 0.3em; font-size: var(--t-small); color: var(--ink-muted); white-space: nowrap; }
+
+/* Lifespans on one scale, and the hairline ancestor chart (both inline SVG) */
+.rg-spans, .rg-tree { display: block; width: 100%; height: auto; }
+.rg-spans-scroll, .rg-tree-scroll { overflow-x: auto; }
+.rg-spans text, .rg-tree text { font-family: var(--font-register); fill: var(--ink); font-size: 17px; }
+.rg-spans a, .rg-tree a { text-decoration: none; }
+.rg-spans a:hover text, .rg-tree a:hover text { fill: var(--accent); }
+.rg-spans .tick { stroke: var(--surface-sunk); stroke-width: 1; }
+.rg-spans .axis, .rg-spans .desc { stroke: var(--rule); stroke-width: 1; fill: none; }
+.rg-spans .desc.adopt { stroke-dasharray: 6 4; }
+.rg-spans .yr { font-size: 14px; fill: var(--ink-muted); }
+.rg-spans .life { fill: var(--ink); }
+.rg-spans .open { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 1 5; stroke-linecap: round; fill: none; }
+.rg-spans .self { font-weight: 600; }
+.rg-spans .life.self { fill: var(--accent); }
+.rg-spans .open.self { stroke: var(--accent); }
+.rg-spans .span { font-size: 14px; font-style: italic; fill: var(--ink-muted); }
+.rg-spans--narrow { max-width: 460px; }
+.rg-spans--narrow text { font-size: 18px; paint-order: stroke; stroke: var(--ground); stroke-width: 5px; stroke-linejoin: round; }
+.rg-spans--narrow .span, .rg-spans--narrow .yr { font-size: 15px; }
+.rg-tree .ln { stroke: var(--rule); stroke-width: 1; fill: none; }
+.rg-tree .ln.adopt { stroke-dasharray: 6 4; }
+.rg-tree .ln.unknown { stroke-dasharray: 1 4; stroke-linecap: round; }
+.rg-tree .d, .rg-tree .nf { fill: var(--ink-muted); font-size: 14px; font-style: italic; }
+.rg-tree .nf { font-size: 15px; }
+.rg-tree .self { font-weight: 600; }
+.rg-key { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: var(--space-3) 0 0; font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); }
+.rg-key i { display: inline-block; width: 28px; margin-right: var(--space-2); vertical-align: middle; border-top: 1px solid var(--rule); }
+.rg-key i.adopt { border-top-style: dashed; }
+.rg-key i.unknown { border-top-style: dotted; }
+.rg-key i.life { border-top: 5px solid var(--ink); }
+.rg-key i.self { border-top: 5px solid var(--accent); }
+.rg-key i.open { border-top: 2px dotted var(--ink); }
+
+/* Plate, source notes, wanted, family. In the margin from 900px; in the run of the page on a phone. */
+.rg-plate { margin: var(--space-6) 0 0; max-width: 400px; }
+.rg-plate a { display: block; }
+.rg-plate-frame { border: 1px solid var(--rule); padding: var(--space-2); background: var(--photo-mat); }
+.rg-plate img { display: block; width: 100%; filter: var(--photo-tone); }
+.rg-plate figcaption { margin-top: var(--space-2); font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); text-align: center; }
+.rg-plate--none .rg-plate-frame { display: flex; align-items: center; justify-content: center; min-height: 96px; background: var(--surface-sunk); border-style: dashed; font-size: var(--t-table); font-style: italic; color: var(--ink-muted); }
+@media (min-width: 900px) {
+  .rg-plate { margin: 0; max-width: none; }
+  .rg-plate--none .rg-plate-frame { aspect-ratio: 4 / 5; }
+}
+/* The photograph viewer a plate opens: one photograph at a time on a dark ground, with arrows, a count and a strip. */
+.rg-plate-more { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-style: normal; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* The photograph viewer: the whole screen, dark, with the photograph as large as it will go. Its text is the
+   reading size and its controls are drawn icons in buttons at least 52px high, with their words beside them
+   on a phone, where the two arrows sit under the photograph within reach of a thumb. */
+.rg-viewer { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: #14110d; color: #f3ecdc; font-size: 20px; line-height: 28px; }
+.rg-viewer[open] { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "count close" "stage stage" "cap cap" "prev next" "strip strip"; }
+.rg-viewer::backdrop { background: #14110d; }
+.rg-viewer > script { display: none; }
+.rg-viewer-count { grid-area: count; align-self: center; margin: 0; padding: 0 var(--space-4); font-size: 21px; font-variant-numeric: lining-nums; }
+.rg .rg-viewer-close, .rg .rg-viewer-step { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 52px; min-height: 52px; padding: 0 var(--space-4); border: 2px solid rgba(243, 236, 220, 0.6); border-radius: 999px; background: #2a241b; color: inherit; font-family: var(--font-register); font-size: 20px; line-height: 1; cursor: pointer; }
+.rg .rg-viewer-close:hover, .rg .rg-viewer-step:hover { background: #40372a; border-color: #f3ecdc; color: #fff; }
+.rg-viewer svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.rg .rg-viewer :focus-visible { outline: 3px solid #ffe2b0; outline-offset: 3px; }
+.rg-viewer-close { grid-area: close; justify-self: end; margin: var(--space-3); }
+.rg-viewer-stage { grid-area: stage; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 0 var(--space-2); overflow: hidden; }
+.rg-viewer-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+.rg-viewer-step[data-step="-1"] { grid-area: prev; margin: 0 var(--space-1) var(--space-3) var(--space-3); }
+.rg-viewer-step[data-step="1"] { grid-area: next; margin: 0 var(--space-3) var(--space-3) var(--space-1); }
+.rg-viewer-cap { grid-area: cap; margin: 0; padding: var(--space-3) var(--space-4) var(--space-2); text-align: center; text-wrap: balance; }
+.rg-viewer-name { display: block; font-style: italic; }
+.rg .rg-viewer-link { display: inline-flex; align-items: center; min-height: var(--tap); color: #f3d4a6; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.rg .rg-viewer-link:hover { color: #fff; }
+.rg-viewer-strip { grid-area: strip; display: flex; justify-content: safe center; gap: var(--space-2); margin: 0; padding: var(--space-1) var(--space-3) var(--space-3); list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
+.rg-viewer-strip li { flex: none; scroll-snap-align: center; }
+.rg-viewer-strip button { display: block; padding: 2px; border: 3px solid transparent; background: none; cursor: pointer; opacity: 0.75; }
+.rg-viewer-strip button:hover { opacity: 1; }
+.rg-viewer-strip button[aria-current="true"] { border-color: #f3d4a6; opacity: 1; }
+.rg-viewer-strip img { display: block; height: 72px; width: auto; min-width: 48px; object-fit: cover; }
+@media (min-width: 720px) {
+  /* The count and Close share the top row, each across all three columns, so neither widens the columns the
+     arrows stand in and the photograph stays in the middle. */
+  .rg-viewer[open] { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "top top top" "prev stage next" "cap cap cap" "strip strip strip"; }
+  .rg-viewer-count { grid-area: top; justify-self: start; padding: 0 var(--space-6); }
+  .rg-viewer-close { grid-area: top; margin: var(--space-4) var(--space-6); }
+  .rg-viewer-name { display: inline; }
+  .rg-viewer-name::after { content: " · "; font-style: normal; }
+  .rg .rg-viewer-step { align-self: center; width: 64px; height: 64px; padding: 0; }
+  .rg-viewer-step[data-step="-1"] { margin: 0 var(--space-4) 0 var(--space-6); }
+  .rg-viewer-step[data-step="1"] { margin: 0 var(--space-6) 0 var(--space-4); }
+  .rg-viewer-step span { display: none; }
+  .rg-viewer-step svg { width: 30px; height: 30px; }
+  .rg-viewer-strip img { height: 84px; }
+}
+.rg-notes { margin: 0; padding: var(--space-3) 0 0; list-style: none; border-top: 1px solid var(--rule); font-size: var(--t-small); line-height: var(--lh-small); }
+.rg-notes li { margin-bottom: var(--space-2); }
+ol.rg-notes li { display: grid; grid-template-columns: 1.6em 1fr; }
+.rg-notes li > b { color: var(--accent); font-weight: 600; font-variant-numeric: lining-nums; }
+.rg-wanted { margin-top: var(--space-8); border: 1px solid var(--rule); padding: var(--space-3) var(--space-4); font-size: var(--t-small); line-height: var(--lh-small); }
+.rg .rg-wanted h2 { margin: 0 0 var(--space-1); color: var(--accent); font-size: var(--t-label); line-height: 18px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 600; font-style: normal; }
+.rg-wanted p { margin: 0 0 var(--space-2); font-style: italic; color: var(--ink-muted); }
+.rg-wanted ul { margin: 0; padding-left: 1.1em; }
+.rg-wanted li { margin-bottom: var(--space-2); }
+.rg-wanted li:last-child { margin-bottom: 0; }
+/* Family: on a phone each relative is a row to tap */
+.rg-kin { margin: 0; font-size: var(--t-body); line-height: var(--lh-table); }
+.rg-kin dt { margin-top: var(--space-4); padding-bottom: var(--space-1); border-bottom: 1px solid var(--rule); font-size: var(--t-label); line-height: 18px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 600; color: var(--ink-muted); }
+.rg-kin dt:first-child { margin-top: 0; }
+.rg-kin dd { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); min-height: var(--tap); margin: 0; padding: var(--space-2) 0; border-bottom: 1px solid var(--surface-sunk); }
+.rg-kin dd i { font-size: var(--t-small); color: var(--ink-muted); }
+@media (min-width: 900px) {
+  .rg-kin { font-size: var(--t-table); }
+  .rg-kin dt { margin-top: var(--space-2); padding: 0; border: 0; }
+  .rg-kin dd { display: block; min-height: 0; padding: 0; border: 0; }
+  .rg-kin dd i { font-size: inherit; }
+}
+
+.rg-colophon { margin-top: var(--space-12); padding-top: var(--space-3); border-top: 1px solid var(--rule); text-align: center; font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); }
+
+.kicker { margin: 0 0 var(--space-2); font-size: calc(var(--t-label) + 1px); line-height: 20px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; font-variant-numeric: lining-nums; color: var(--ink-muted); }
+.muted { color: var(--ink-muted); }
+.tag { display: inline-block; padding: 0 6px; border: 1px solid var(--rule); font-size: var(--t-label); line-height: 18px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; font-style: normal; color: var(--ink-muted); vertical-align: middle; }
+.tag.adoptive { border-style: dashed; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-6) var(--space-4); margin-top: var(--space-6); }
+@media (min-width: 720px) { .grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-6); } }
+.rg a.tile { display: block; text-decoration: none; }
+.tile img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; margin-bottom: var(--space-2); padding: 5px; border: 1px solid var(--rule); background: var(--photo-mat); filter: var(--photo-tone); }
+.tile .name { font-size: var(--t-table); line-height: 24px; }
+.tile .muted { font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; }
+
+/* The home page's list of the family now. */
+.rg-note { max-width: 640px; margin: var(--space-2) 0 0; font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; }
+.rg-wed { font-size: var(--t-table); line-height: var(--lh-table); color: var(--ink-muted); }
+.rg-descent > li > ul { margin-top: var(--space-3); }
+.rg-descent a { display: inline-block; padding: var(--space-1) 0; }
+
+/* Search. The button sits in the phone's bar between the name and the menu, its word shown where there is room;
+   from 720px it stands at the right of the masthead. The panel fills a phone's screen, with the box at the top
+   and the results scrolling under it; from 720px it is a panel near the top of the page over a dimmed page.
+   A match is marked in bold and the accent colour, never by colour alone. */
+.rg-search-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: var(--tap); height: var(--tap); margin-left: auto; padding: 0 6px; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; cursor: pointer; }
+.rg-search-btn[hidden] { display: none; }
+.rg-search-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; }
+/* The narrowest phones: the button's word is for screen readers only, and the bar closes up to fit. */
+@media (max-width: 369.98px) {
+  .rg-search-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rg-mast-bar { gap: var(--space-2); }
+  .rg a.rg-mast-name { letter-spacing: 0.08em; }
+  .rg-search-btn { min-width: 40px; padding: 0; }
+}
+@media (min-width: 720px) {
+  /* Level with the name, at the right: the bar is the name's own line. */
+  .rg-search-btn { position: absolute; top: -6px; right: 0; height: 40px; padding: 0 var(--space-3); border: 1px solid var(--rule); color: var(--ink-muted); font-size: var(--t-small); }
+  .rg-search-btn svg { width: 18px; height: 18px; }
+  .rg-search-btn:hover { color: var(--accent); border-color: var(--accent); }
+}
+
+.rg-search { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ground); color: var(--ink); }
+.rg-search[open] { display: flex; flex-direction: column; }
+.rg-search::backdrop { background: rgb(31 26 20 / 0.45); }
+html.search-open { overflow: hidden; }
+.rg-search-bar { position: relative; flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--gutter); border-bottom: 1px solid var(--rule); }
+.rg-search-glass { position: absolute; left: calc(var(--gutter) + 12px); top: 50%; width: 22px; height: 22px; margin-top: -11px; fill: none; stroke: var(--ink-muted); stroke-width: 2; pointer-events: none; }
+.rg-search-bar input { flex: 1; min-width: 0; height: 52px; margin: 0; padding: 0 var(--space-2) 0 44px; border: 1px solid var(--rule); border-radius: 0; background: var(--surface); color: var(--ink); font: inherit; font-size: 21px; -webkit-appearance: none; appearance: none; }
+.rg-search-bar input::placeholder { color: var(--ink-muted); font-style: italic; opacity: 1; }
+.rg-search-bar input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.rg-search-close { flex: none; min-width: var(--tap); height: var(--tap); margin-right: -6px; padding: 0 6px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 18px; cursor: pointer; }
+.rg-search-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-3) var(--gutter) var(--space-12); }
+.rg-search-status { margin: 0 0 var(--space-2); font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); }
+.rg-search-status:empty { display: none; }
+.rg-search-start p { margin: var(--space-2) 0 var(--space-4); font-size: var(--t-table); line-height: var(--lh-table); font-style: italic; color: var(--ink-muted); }
+.rg-search-try { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.rg-search-try span { margin-right: var(--space-1); font-size: var(--t-label); font-style: normal; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+.rg-search-try button { min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--rule); border-radius: 0; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t-table); cursor: pointer; }
+.rg-search-try button:hover { border-color: var(--accent); color: var(--accent); }
+.rg .rg-search-group h2 { margin: var(--space-6) 0 0; padding-bottom: var(--space-1); border-bottom: 1px solid var(--rule); font-size: var(--t-label); line-height: 18px; font-style: normal; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-muted); }
+.rg .rg-search-group:first-child h2 { margin-top: var(--space-2); }
+.rg-search-group h2 span { margin-left: var(--space-1); font-weight: 400; letter-spacing: 0.06em; }
+.rg-search-group ul { margin: 0; padding: 0; list-style: none; }
+.rg a.rg-hit { display: block; min-height: var(--tap); margin: 0 calc(-1 * var(--space-3)); padding: 10px var(--space-3); border-bottom: 1px solid var(--surface-sunk); text-decoration: none; }
+.rg a.rg-hit:hover, .rg a.rg-hit:focus-visible, .rg-search:has(input:focus) a.rg-hit.is-first { background: var(--surface); color: var(--ink); }
+.rg a.rg-hit:focus-visible { outline-offset: -2px; }
+.rg-hit-name { display: block; font-size: var(--t-body); line-height: 26px; }
+.rg-hit-sub, .rg-hit-snip { display: block; margin-top: 2px; font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-muted); }
+.rg-hit-sub { font-style: italic; }
+.rg-hit mark, .rg-search-status mark { background: none; color: var(--accent); font-weight: 650; }
+.rg-hit-sub mark { font-style: italic; }
+.rg-search-more { display: block; width: 100%; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--t-table); font-style: italic; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.rg-search-note { margin: var(--space-2) 0 0; font-size: var(--t-small); font-style: italic; color: var(--ink-muted); }
+@media (min-width: 720px) {
+  .rg-search { top: 8vh; bottom: auto; width: min(720px, calc(100% - 64px)); height: auto; max-height: 84vh; margin: 0 auto; border: 1px solid var(--rule); box-shadow: 0 24px 64px rgb(31 26 20 / 0.28); }
+  .rg-search-bar { padding: var(--space-4) var(--space-6); }
+  .rg-search-glass { left: calc(var(--space-6) + 12px); }
+  .rg-search-bar input { height: 48px; font-size: 20px; }
+  .rg-search-close { margin-right: -6px; color: var(--ink-muted); font-size: var(--t-small); }
+  .rg-search-close:hover { color: var(--accent); }
+  .rg-search-body { padding: var(--space-3) var(--space-6) var(--space-6); }
+  .rg a.rg-hit { padding: 8px var(--space-3); min-height: 0; }
+  .rg-hit-name { font-size: var(--t-table); line-height: var(--lh-table); }
+}
+
+/* A page's own search box: a box to type in, which opens the search panel. As wide as the text column. */
+.rg-findbox { display: flex; align-items: center; gap: var(--space-3); width: 100%; max-width: 640px; min-height: 56px; margin: var(--space-6) 0 0; padding: 0 var(--space-4); border: 1px solid var(--rule); border-radius: 0; background: var(--surface); color: var(--ink-muted); font: inherit; font-size: 20px; font-style: italic; text-align: left; cursor: text; }
+.rg-findbox[hidden] { display: none; }
+.rg-findbox svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
+.rg-findbox:hover { border-color: var(--accent); }
+
+/* Charts of the whole family: the bubbles and the maps. A figure has one readout under it: pointing at a mark, or
+   tapping it on a phone, names it there with a link to its page (src/lib/readout.ts). A mark takes its colour from
+   --viz, set by the side it belongs to. */
+.rg-side-1 { --viz: var(--side-1); }
+.rg-side-2 { --viz: var(--side-2); }
+.rg-side-both { --viz: var(--ink); }
+.rg-side-none { --viz: var(--ink-muted); }
+.rg-fig { margin: var(--space-6) 0 0; }
+.rg-fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+.rg .rg-fig svg a { cursor: pointer; outline: none; text-decoration: none; }
+.rg-fig svg text { font-family: var(--font-register); fill: var(--ink); pointer-events: none; font-variant-numeric: lining-nums; }
+.rg-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); min-height: 84px; margin: var(--space-4) 0 0; padding: var(--space-3) 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-readout b { flex-basis: 100%; font-size: 21px; line-height: 27px; }
+.rg-readout span { color: var(--ink-muted); font-style: italic; }
+.rg .rg-readout a { margin-left: auto; font-weight: 600; color: var(--accent); text-decoration-color: var(--accent); white-space: nowrap; }
+.rg-readout a::after { content: " →"; }
+.rg-key i.dot { width: 14px; height: 14px; border: 1.5px solid var(--viz); border-radius: 50%; background: color-mix(in srgb, var(--viz) 22%, var(--ground)); vertical-align: -2px; }
+.rg-key i.dot.core { background: color-mix(in srgb, var(--viz) 55%, var(--ground)); }
+.rg-key i.dot.both { border-color: var(--ink); background: var(--ink); }
+.rg-key i.dot.adopt { border-style: dashed; border-color: var(--ink); }
+.rg-key i.dot.none { border: 1px dashed var(--rule); background: none; }
+.rg-bubbles-row { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.rg-bubbles svg { max-width: 520px; }
+.rg-bubbles .ring { fill: none; stroke: var(--viz); stroke-width: 1.2; stroke-dasharray: 2 5; stroke-linecap: round; }
+.rg-bubbles .hit { fill: color-mix(in srgb, var(--viz) 22%, var(--ground)); stroke: var(--viz); stroke-width: 1.5; transition: stroke-width 0.12s ease; }
+.rg-bubbles .hit.core { fill: color-mix(in srgb, var(--viz) 55%, var(--ground)); }
+.rg-bubbles a:hover .hit, .rg-bubbles a:focus-visible .hit, .rg-bubbles a.is-on .hit { stroke: var(--ink); stroke-width: 3.5; }
+.rg-bubbles text { text-anchor: middle; }
+.rg-bubbles .nm { font-size: 17px; font-weight: 600; }
+.rg-bubbles .ct { font-size: 15px; }
+@media (min-width: 900px) { .rg-bubbles-row { flex-direction: row; justify-content: center; gap: var(--space-8); } .rg-bubbles svg { flex: 1; min-width: 0; } }
+.rg-map svg { background: var(--surface-sunk); border: 1px solid var(--rule); }
+.rg-map .land { fill: var(--ground); stroke: var(--rule); stroke-width: 0.8; }
+.rg-map .border { fill: none; stroke: var(--rule); stroke-width: 0.8; stroke-dasharray: 3 3; }
+.rg-map .hit { fill: transparent; }
+.rg-map .pt { fill: var(--viz); fill-opacity: 0.82; stroke: var(--ground); stroke-width: 1.5; }
+.rg-map a:hover .pt, .rg-map a:focus-visible .pt, .rg-map a.is-on .pt { fill: var(--ink); fill-opacity: 1; stroke: var(--ink); stroke-width: 3; }
+.rg-map .lb { font-size: 27px; font-style: italic; paint-order: stroke; stroke: var(--ground); stroke-width: 4px; stroke-linejoin: round; }
+@media (min-width: 720px) { .rg-map .lb { font-size: 20px; } }
+
+/* The home page. It opens on a wall of the family's portraits that runs edge to edge, with a card laid over it
+   saying what the site is. On a phone there are two rows of portraits above the card and one below. From 720px the
+   portraits show all round the card: the wall is a grid of a set number of columns and rows that fills whatever
+   height the card and its margins come to, and the margins are about a row deep, so the card covers whole rows
+   and leaves a whole row of faces above it and below. */
+.rg-wall { margin: calc(-1 * var(--space-6)) calc(-1 * var(--gutter)) 0; background: var(--ink); }
+.rg-wall-in { --tile: calc((100vw - 9px) / 4); position: relative; display: flex; justify-content: center; max-width: 1900px; margin: 0 auto; padding: calc(2 * var(--tile) - 22px) 12px calc(var(--tile) + 15px); }
+.rg-wall-faces { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: var(--tile) var(--tile) minmax(0, 1fr) var(--tile); gap: 3px; overflow: hidden; }
+.rg-wall-faces a { position: relative; display: block; min-height: 0; overflow: hidden; background: var(--surface-sunk); }
+.rg-wall-faces a:nth-child(n+9) { grid-row: 4; }
+.rg-wall-faces a:nth-child(n+13) { display: none; }
+.rg-wall-faces img { position: absolute; inset: 0; }
+.rg-wall-faces img, .rg-door-faces img, .rg-story img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; filter: var(--photo-tone); }
+.rg-wall-faces a:hover img { filter: none; }
+/* Someone with no portrait stands in the wall, or beside their story, by their initials. */
+.rg-wall-faces .mono { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; letter-spacing: 0.04em; color: var(--ink-muted); }
+.rg-story .mono { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 5; border: 1px dashed var(--rule); background: var(--surface-sunk); font-size: 30px; letter-spacing: 0.04em; color: var(--ink-muted); }
+.rg-wall-card { position: relative; z-index: 1; width: 100%; max-width: 780px; padding: var(--space-6) var(--space-4); background: var(--ground); border: 1px solid var(--rule); box-shadow: 0 0 0 4px var(--ground), 0 0 0 5px var(--rule), 0 10px 36px rgb(0 0 0 / 0.45); }
+.rg-wall-card h1 i { color: var(--accent); font-weight: 400; }
+.rg-wall-line { margin: var(--space-3) 0 0; font-size: 23px; line-height: 30px; font-style: italic; }
+.rg-wall-lede { margin: var(--space-4) 0 0; font-size: 21px; line-height: 31px; color: var(--ink-muted); }
+.rg-wall-card .rg-findbox { max-width: none; }
+.rg-cta { display: grid; gap: var(--space-3); margin-top: var(--space-6); }
+.rg a.rg-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 22px; border: 1px solid var(--ink); background: var(--ink); color: var(--ground); font-size: 19px; line-height: 24px; font-weight: 600; text-decoration: none; text-align: center; }
+.rg a.rg-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (min-width: 720px) {
+  .rg-wall-in { padding: 172px var(--space-6); }
+  .rg-wall-faces { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
+  .rg-wall-faces a:nth-child(n+9) { grid-row: auto; }
+  .rg-wall-faces a:nth-child(n+13) { display: block; }
+  .rg-wall-faces a:nth-child(n+31) { display: none; }
+  .rg-wall-card { max-width: 620px; padding: var(--space-8); text-align: center; }
+  .rg-cta { display: flex; flex-wrap: wrap; justify-content: center; }
+}
+@media (min-width: 900px) { .rg-wall { margin-top: calc(-1 * var(--space-8)); } }
+@media (min-width: 1100px) {
+  .rg-wall-in { padding: 160px var(--space-6); }
+  .rg-wall-faces { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .rg-wall-faces a:nth-child(n+31) { display: block; }
+  .rg-wall-card { max-width: 780px; padding: var(--space-8) var(--space-12); }
+}
+
+/* Sections of a page laid out in bands (the home page, a family's page): each runs edge to edge, on plain paper
+   or a tinted band, with its text held to one measure. The page's layout is the wide one. */
+.rg-sec { margin: 0 calc(-1 * var(--gutter)); padding: var(--space-12) 0; }
+.rg-sec:last-of-type { padding-bottom: var(--space-6); }
+.rg-band { background: var(--surface); border-top: 1px solid var(--surface-sunk); border-bottom: 1px solid var(--surface-sunk); }
+.rg-in { max-width: 1160px; margin: 0 auto; padding: 0 var(--gutter); }
+.rg .rg-sec-h { margin: 0; font-size: clamp(28px, 7vw, 38px); line-height: 1.12; font-weight: 500; font-style: normal; letter-spacing: -0.005em; }
+.rg-sec-sub { max-width: 700px; margin: var(--space-3) 0 0; color: var(--ink-muted); }
+.rg-more { margin: var(--space-6) 0 0; }
+.rg .rg-more a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 600; color: var(--accent); text-decoration-color: var(--accent); }
+.rg-more a::after { content: "→"; margin-left: 8px; }
+.rg-three { display: grid; gap: var(--space-6); }
+.rg .rg-three h2, .rg .rg-three h3 { margin: 0 0 var(--space-2); font-size: 24px; line-height: 30px; font-style: italic; font-weight: 600; }
+.rg-three p { margin: 0; }
+.rg-three--cards { margin-top: var(--space-6); gap: var(--space-3); }
+.rg-three--cards > div { padding: var(--space-4); border: 1px dashed var(--rule); background: var(--surface); }
+.rg-three--cards .tag { margin-bottom: var(--space-2); }
+.rg-three--cards + .rg-sec-sub { margin-top: var(--space-6); }
+@media (min-width: 720px) { .rg-three { grid-template-columns: repeat(3, 1fr); gap: var(--space-8); } .rg-three--cards { gap: var(--space-4); } }
+.rg-doors { display: grid; gap: var(--space-6); margin-top: var(--space-6); }
+.rg-door { display: flex; flex-direction: column; align-items: flex-start; padding: var(--space-6) var(--space-4); background: var(--ground); border: 1px solid var(--rule); border-top: 5px solid var(--viz); }
+.rg-door-faces { display: flex; }
+.rg-door-faces img { width: 76px; height: 96px; margin-right: -10px; border: 1px solid var(--rule); padding: 3px; background: var(--photo-mat); }
+.rg .rg-door h3 { margin: var(--space-4) 0 0; font-size: 32px; line-height: 36px; font-weight: 500; }
+.rg .rg-door h3 a { text-decoration: none; }
+.rg-door-stats { margin: var(--space-2) 0 0; font-size: 17px; line-height: 24px; color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.rg-door-stats b { color: var(--ink); }
+.rg-door > p:not(.rg-door-stats) { margin: var(--space-3) 0 var(--space-4); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-door .rg-btn { margin-top: auto; align-self: stretch; }
+@media (min-width: 900px) { .rg-doors { grid-template-columns: 1fr 1fr; } .rg-door { padding: var(--space-8); } .rg-door .rg-btn { align-self: flex-start; } }
+.rg-stories { display: grid; gap: var(--space-6); margin-top: var(--space-6); }
+.rg-story { display: grid; grid-template-columns: 104px 1fr; gap: var(--space-4); align-items: start; }
+.rg-story img { height: auto; aspect-ratio: 4 / 5; border: 1px solid var(--rule); padding: 4px; background: var(--photo-mat); }
+.rg .rg-story h3 { margin: 0; font-size: 22px; line-height: 27px; }
+.rg-story-dates { margin: 2px 0 var(--space-2); font-style: italic; color: var(--ink-muted); font-size: var(--t-small); }
+.rg-story p:last-child { margin: 0; font-size: var(--t-table); line-height: var(--lh-table); }
+@media (min-width: 900px) { .rg-stories { grid-template-columns: 1fr 1fr; gap: var(--space-8) var(--space-12); } .rg-story { grid-template-columns: 128px 1fr; } }
+.rg-ways { display: grid; gap: var(--space-6); margin-top: var(--space-6); }
+.rg-way-art { height: 168px; overflow: hidden; border: 1px solid var(--rule); background: var(--surface); }
+.rg-way-art .rg-fig { margin: 0; height: 100%; }
+.rg-way-art .rg-map svg { height: 100%; border: 0; }
+.rg-way-bars { display: flex; align-items: flex-end; gap: 4px; padding: var(--space-4) var(--space-4) 0; }
+.rg-way-bars i { flex: 1; background: var(--ink-muted); border-radius: 3px 3px 0 0; }
+.rg-way-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.rg-way-thumbs img { display: block; width: 100%; height: 168px; object-fit: cover; filter: var(--photo-tone); }
+.rg-way-num { display: flex; align-items: center; justify-content: center; font-size: 84px; font-weight: 500; font-variant-numeric: lining-nums; letter-spacing: -0.02em; }
+.rg .rg-way h3 { margin: var(--space-3) 0 2px; font-size: 22px; line-height: 28px; }
+.rg .rg-way h3 a::after { content: " →"; color: var(--accent); }
+.rg-way p { margin: 0; font-size: var(--t-table); line-height: var(--lh-table); color: var(--ink-muted); }
+@media (min-width: 720px) { .rg-ways { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1040px) { .rg-ways { grid-template-columns: repeat(4, 1fr); } }
+.rg-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.rg .rg-chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); background: var(--ground); font-size: 17px; line-height: 22px; text-decoration: none; }
+.rg .rg-chips a:hover { border-color: var(--accent); }
+.rg-chips a > i { margin-left: var(--space-2); color: var(--ink-muted); font-style: normal; font-variant-numeric: lining-nums; }
+.rg-chips a > small { margin-right: var(--space-2); font-size: var(--t-small); font-style: italic; color: var(--ink-muted); }
+.rg-people + .rg-chips { margin-top: var(--space-6); }
+.rg-lately { margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.rg-lately li { padding: var(--space-3) 0; border-top: 1px solid var(--surface-sunk); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-lately time { display: block; font-size: var(--t-label); font-weight: 600; letter-spacing: 0.14em; color: var(--ink-muted); font-variant-numeric: lining-nums; }
+
+/* A family's page: a head that says what the family is at a glance, a bar to jump between its sections that stays
+   at the top as the page scrolls, then the sections, and at the foot where to go next. */
+.rg-crumbs { margin: 0 calc(-1 * var(--gutter)); font-size: 16px; line-height: 44px; color: var(--ink-muted); white-space: nowrap; overflow-x: auto; }
+.rg-crumbs span[aria-hidden] { padding: 0 8px; }
+.rg-crumbs span[aria-current] { color: var(--ink); }
+.rg-crumbs > .rg-in { overflow: hidden; text-overflow: ellipsis; }
+.rg-fhead { margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) 0 var(--space-8); }
+.rg-fhead > .rg-in { display: grid; gap: var(--space-6); }
+.rg-fhead h1 { max-width: 20em; text-wrap: balance; }
+.rg h1.long { font-size: clamp(29px, 7.4vw, 40px); line-height: 1.12; }
+.rg-flede { max-width: 700px; margin: var(--space-3) 0 0; font-size: 21px; line-height: 31px; font-style: italic; color: var(--ink-muted); }
+.rg-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3) var(--space-6); margin: var(--space-6) 0 0; padding-top: var(--space-3); border-top: 3px solid var(--viz); }
+.rg-stats dt { font-size: var(--t-label); line-height: 18px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); }
+.rg-stats dd { margin: 0; font-size: 30px; line-height: 36px; font-weight: 500; font-variant-numeric: lining-nums; white-space: nowrap; }
+.rg-fhead:not([class*="rg-side-"]) { --viz: var(--rule); }
+.rg-ffaces { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); align-content: start; }
+.rg .rg-ffaces a { display: block; text-decoration: none; font-size: 15px; line-height: 19px; color: var(--ink-muted); }
+.rg-ffaces img, .rg-people img { display: block; width: 100%; object-fit: cover; object-position: 50% 22%; filter: var(--photo-tone); }
+.rg-ffaces img { height: auto; aspect-ratio: 4 / 5; margin-bottom: 4px; border: 1px solid var(--rule); padding: 4px; background: var(--photo-mat); }
+.rg-ffaces a:nth-child(n+4) { display: none; }
+.rg-ffaces.n1 { grid-template-columns: minmax(0, 200px); }
+.rg-ffaces.n2 { grid-template-columns: repeat(2, minmax(0, 180px)); }
+.rg-ffaces--none { display: block; padding: var(--space-4); border: 1px dashed var(--rule); background: var(--surface-sunk); font-style: italic; color: var(--ink-muted); }
+.rg-ffaces--none p { margin: 0; }
+@media (min-width: 720px) { .rg-stats { width: fit-content; max-width: 100%; padding-right: var(--space-8); grid-template-columns: repeat(4, auto); justify-content: start; gap: var(--space-8); } }
+@media (min-width: 900px) {
+  .rg-fhead > .rg-fhead--art { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: var(--space-12); align-items: start; }
+  .rg-ffaces a:nth-child(n+4) { display: block; }
+  .rg-ffaces.n4 { grid-template-columns: repeat(2, 1fr); }
+  .rg-ffaces.n5 { grid-template-columns: repeat(6, 1fr); }
+  .rg-ffaces.n5 a { grid-column: span 2; }
+  .rg-ffaces.n5 a:nth-child(-n+2) { grid-column: span 3; }
+}
+/* The jump bar sits under the masthead on a phone, where the masthead stays put, and at the top of the window from
+   720px, where it does not. A section jumped to stops clear of both. */
+.rg-jump { position: sticky; top: 60px; z-index: 5; margin: 0 calc(-1 * var(--gutter)); background: var(--ground); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.rg-jump > .rg-in { display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none; }
+.rg-jump > .rg-in::-webkit-scrollbar { display: none; }
+.rg .rg-jump a { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px 0 0; margin-right: var(--space-3); font-size: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; color: var(--ink-muted); }
+.rg .rg-jump a:hover { color: var(--accent); }
+.rg-jump ~ .rg-sec { scroll-margin-top: 44px; }
+@media (min-width: 720px) { .rg-jump { top: 0; } .rg-jump ~ .rg-sec { scroll-margin-top: 0; } }
+.rg-narrow > * { max-width: 700px; }
+/* Things folded away until asked for: the rest of the story, a list of places, a generation of people. */
+.rg-fold, .rg-gen { border-bottom: 1px solid var(--rule); }
+.rg-fold { margin-top: var(--space-6); border-top: 1px solid var(--rule); }
+.rg-gen:first-of-type { margin-top: var(--space-6); border-top: 1px solid var(--rule); }
+.rg-fold > summary, .rg-gen > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 60px; cursor: pointer; list-style: none; }
+.rg-fold > summary::-webkit-details-marker, .rg-gen > summary::-webkit-details-marker { display: none; }
+.rg-fold > summary span, .rg-gen > summary span { font-size: 21px; font-weight: 600; }
+.rg-fold > summary span, .rg-gen > summary span { padding: 6px 0 6px 1.1em; text-indent: -1.1em; }
+.rg-fold > summary span::before, .rg-gen > summary span::before { content: "+"; display: inline-block; width: 1.1em; text-indent: 0; color: var(--accent); font-weight: 400; }
+.rg-fold[open] > summary span::before, .rg-gen[open] > summary span::before { content: "–"; }
+.rg-fold > summary i, .rg-gen > summary i { font-size: var(--t-small); color: var(--ink-muted); white-space: nowrap; }
+.rg-fold > article { margin-top: 0; padding-bottom: var(--space-6); }
+/* A profile's facts and notes, folded one under the other: the two share the rule between them. */
+.rg-fold--sec { scroll-margin-top: 56px; }
+.rg-fold--sec + .rg-fold--sec { margin-top: 0; border-top: 0; }
+.rg-fold--sec > .rg-body { padding-bottom: var(--space-6); }
+.rg-fold .rg-chips, .rg-gen .rg-chips { margin: 0 0 var(--space-4); }
+.rg-fold > .rg-shots, .rg-fold > .rg-moments { margin: var(--space-2) 0 var(--space-6); }
+.rg-gen[hidden] { display: none; }
+/* The story's opening is shown as a few lines that fade out; the fold under it opens the whole story in its place. */
+.rg-opening { position: relative; max-height: calc(var(--lh-body) * 7); margin-top: var(--space-2); overflow: hidden; }
+.rg-opening::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--lh-body) * 2.5); background: linear-gradient(transparent, var(--ground)); }
+.rg-band .rg-opening::after { background: linear-gradient(transparent, var(--surface)); }
+.rg-narrow.is-open .rg-opening, .rg-narrow:has(.rg-fold--story[open]) .rg-opening { display: none; }
+.rg-fold--story { margin-top: var(--space-2); }
+.rg-sec .rg-chart-scroll { margin-top: var(--space-6); }
+.rg-people { display: grid; gap: 0 var(--space-8); margin: 0; padding: 0 0 var(--space-4); list-style: none; }
+.rg-in > .rg-people { margin-top: var(--space-6); padding-bottom: 0; }
+.rg .rg-people a { display: grid; grid-template-columns: 46px 1fr; grid-template-rows: auto auto; column-gap: var(--space-3); align-content: center; min-height: 68px; padding: 6px 0; border-top: 1px solid var(--surface-sunk); text-decoration: none; }
+.rg-people img, .rg-people .mono { grid-row: 1 / 3; width: 46px; height: 56px; border: 1px solid var(--rule); }
+.rg-people img { padding: 2px; background: var(--photo-mat); }
+.rg-people .mono { display: flex; align-items: center; justify-content: center; background: var(--surface-sunk); border-style: dashed; font-size: 16px; letter-spacing: 0.04em; color: var(--ink-muted); }
+.rg-people b { align-self: end; font-size: 18px; line-height: 23px; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.rg-people i { align-self: start; font-size: 15px; line-height: 20px; color: var(--ink-muted); }
+@media (min-width: 720px) { .rg-people { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1040px) { .rg-people { grid-template-columns: repeat(3, 1fr); } }
+.rg-moments { margin: var(--space-6) 0 0; padding: 0; list-style: none; border-left: 2px solid var(--rule); }
+.rg-moments li { position: relative; padding: 0 0 var(--space-4) var(--space-4); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-moments li::before { content: ""; position: absolute; left: -6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.rg-moments time { display: block; font-size: var(--t-label); line-height: 20px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.rg-moments i { display: block; font-size: var(--t-small); color: var(--ink-muted); }
+@media (min-width: 900px) { .rg-moments { columns: 2; column-gap: var(--space-16); border-left: 0; } .rg-moments li { break-inside: avoid; border-left: 2px solid var(--rule); } }
+.rg-split { display: grid; gap: var(--space-6); }
+.rg-split > * { min-width: 0; }
+@media (min-width: 900px) { .rg-split { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-12); align-items: start; } .rg-split > .rg-fold { margin-top: 0; } .rg-split--even { grid-template-columns: 1fr 1fr; } }
+.rg-lines { margin: var(--space-6) 0 0; padding: 0; list-style: none; }
+.rg .rg-lines a { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: space-between; min-height: 52px; padding: var(--space-3) 0; border-top: 1px solid var(--surface-sunk); text-decoration: none; }
+.rg-lines b { font-size: 20px; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.rg-lines i { margin-left: var(--space-3); font-size: 15px; color: var(--ink-muted); font-variant-numeric: lining-nums; white-space: nowrap; }
+.rg-lines span { display: none; }
+@media (min-width: 900px) {
+  .rg .rg-lines a { display: block; min-height: 0; }
+  .rg-lines span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-muted); }
+}
+.rg-shots { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin: var(--space-6) 0 0; padding: 0; list-style: none; }
+.rg .rg-shots a { display: block; text-decoration: none; }
+.rg .rg-shots a:hover span { color: var(--accent); }
+.rg-shots img { filter: var(--photo-tone); }
+.rg-shots img, .rg-shot-none { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 20%; border: 1px solid var(--rule); padding: 4px; background: var(--photo-mat); }
+.rg-shots .rg-shot-none { display: flex; align-items: center; justify-content: center; border-style: dashed; background: var(--surface-sunk); font-size: 15px; font-style: italic; color: var(--ink-muted); }
+.rg-shots small { display: block; margin-top: 6px; font-size: var(--t-label); line-height: 18px; font-weight: 600; letter-spacing: 0.06em; color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.rg-shots span:not(.rg-shot-none) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 1px; font-size: 16px; line-height: 21px; color: var(--ink); }
+@media (min-width: 900px) { .rg-shots { grid-template-columns: repeat(4, 1fr); } }
+.rg-onward { margin: 0 calc(-1 * var(--gutter)); padding: var(--space-12) 0 0; }
+.rg-onward > .rg-in { display: grid; gap: var(--space-3); }
+.rg .rg-onward a { display: block; padding: var(--space-4); border: 1px solid var(--rule); text-decoration: none; }
+.rg .rg-onward a:hover { border-color: var(--accent); }
+.rg-onward i { display: block; font-size: var(--t-label); font-style: normal; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); }
+.rg-onward b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 22px; line-height: 28px; font-weight: 500; }
+@media (min-width: 900px) { .rg-onward > .rg-in { grid-template-columns: repeat(3, 1fr); } }
+
+/* Every family on one scale of years (the Timeline, Explore): a bar from the earliest date on a family's pages to
+   the latest. Then Explore's wall of faces and its list of the site's lists. */
+.rg-years section + section { margin-top: var(--space-8); }
+.rg-years ul { margin: 0; padding: 0; list-style: none; }
+.rg-years-axis { position: relative; height: 22px; font-size: 14px; line-height: 22px; color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.rg-years-axis span { position: absolute; transform: translateX(-50%); }
+.rg .rg-years li a { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "nm ct" "track track"; align-items: baseline; gap: 2px var(--space-3); padding: 8px 0 10px; border-top: 1px solid var(--surface-sunk); text-decoration: none; }
+.rg-years .nm { grid-area: nm; font-size: 18px; line-height: 24px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.rg-years .ct { grid-area: ct; font-size: 15px; line-height: 22px; font-style: italic; color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.rg-years .track { grid-area: track; position: relative; height: 14px; }
+.rg-years .track i { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--surface-sunk); }
+.rg-years .track b { position: absolute; top: 2px; height: 10px; min-width: 6px; border-radius: 4px; background: color-mix(in srgb, var(--viz) 50%, var(--ground)); }
+.rg-years .track b.core { background: var(--viz); }
+.rg-years li a:hover .track b { background: var(--ink); }
+@media (min-width: 900px) {
+  .rg-years-axis { margin-left: 336px; }
+  .rg .rg-years li a { grid-template-columns: 320px 1fr; grid-template-areas: "nm track" "ct track"; align-items: center; column-gap: var(--space-4); padding: 6px 0; }
+  .rg-years .ct { margin-top: -4px; }
+}
+.rg-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--space-4) var(--space-3); margin: var(--space-6) 0 0; padding: 0; list-style: none; }
+.rg .rg-faces a { display: block; text-decoration: none; }
+.rg-faces img { aspect-ratio: 4 / 5; border: 1px solid var(--rule); padding: 3px; background: var(--photo-mat); }
+.rg-faces b, .rg-faces i { display: block; font-size: 15px; line-height: 19px; }
+.rg-faces b { margin-top: 4px; font-weight: 600; }
+.rg-faces i { color: var(--ink-muted); }
+.rg-lists { display: grid; gap: 0 var(--space-8); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.rg .rg-lists a { display: block; padding: var(--space-3) 0; border-top: 1px solid var(--surface-sunk); text-decoration: none; }
+.rg-lists b { display: block; font-size: 21px; }
+.rg-lists b::after { content: " →"; color: var(--accent); }
+.rg-lists i { font-size: var(--t-small); color: var(--ink-muted); }
+.rg-faces img { display: block; width: 100%; height: auto; object-fit: cover; object-position: 50% 22%; filter: var(--photo-tone); }
+@media (min-width: 900px) { .rg-faces { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); } }
+@media (min-width: 720px) { .rg-lists { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1040px) { .rg-lists { grid-template-columns: repeat(3, 1fr); } }
+
+/* The timeline's dates inside a century's fold: on a phone the date and what happened on one line and who on the
+   next; from 720px three columns. Then a map given the page's width. */
+.rg-datelist-all { margin: var(--space-4) 0 0; }
+.rg-datelist-all button { min-height: var(--tap); padding: 0 18px; border: 1px solid var(--ink-muted); border-radius: 999px; background: var(--surface); font: inherit; font-size: 17px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.rg-datelist-all button:hover { border-color: var(--accent); color: var(--accent); }
+.rg-datelist-all + .rg-gen { margin-top: var(--space-4); }
+.rg-datelist { margin: 0; padding: 0 0 var(--space-6); list-style: none; }
+.rg-datelist li { display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); align-items: baseline; padding: var(--space-3) 0; border-top: 1px solid var(--surface-sunk); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-datelist b { font-weight: 600; font-variant-numeric: lining-nums; }
+.rg-datelist i { font-size: var(--t-small); color: var(--ink-muted); }
+.rg-datelist li > span { grid-column: 1 / -1; }
+@media (min-width: 720px) {
+  .rg-datelist li { grid-template-columns: 11rem 6rem 1fr; }
+  .rg-datelist li > span { grid-column: auto; }
+}
+.rg-map-wide { max-width: 860px; }
+
+/* The call to contribute at the foot of every page: what to send and where, with the address written out so it can
+   be read off the screen as well as tapped. */
+/* The call to contribute closes every page: a rule over it sets it apart from the page it follows. */
+.rg-help { margin-top: var(--space-12); border-top: 1px solid var(--rule); }
+.rg-give-do { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin: var(--space-6) 0 0; font-size: var(--t-table); }
+.rg-give-to { overflow-wrap: anywhere; }
+
+/* The Families page. The two names as large cards, each a block of faces beside its summary; then a card for each
+   family that married in, its picture made of what the wiki holds: up to three faces, and a map of its places
+   filling whatever room the faces leave. */
+/* The two names on the Families page. Not .rg-head: that is the head of a profile. */
+.rg-duo { display: grid; gap: var(--space-6); }
+.rg-duo-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-top: 5px solid var(--viz); }
+.rg-duo-faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: var(--space-3); background: var(--surface-sunk); }
+.rg-duo-faces img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 22%; border: 1px solid var(--rule); padding: 3px; background: var(--photo-mat); filter: var(--photo-tone); }
+.rg-duo-text { display: flex; flex-direction: column; align-items: flex-start; flex: 1; padding: var(--space-6) var(--space-4); }
+.rg .rg-duo-card h2 { margin: var(--space-1) 0 0; font-size: clamp(32px, 8vw, 42px); line-height: 1.08; font-weight: 500; }
+.rg .rg-duo-card h2 a { text-decoration: none; }
+.rg-duo-text > p:not(.kicker):not(.rg-door-stats) { margin: var(--space-3) 0 var(--space-6); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-duo-card .rg-btn { margin-top: auto; align-self: stretch; }
+@media (min-width: 900px) { .rg-duo { grid-template-columns: 1fr 1fr; gap: var(--space-8); } .rg-duo-text { padding: var(--space-8); } .rg-duo-card .rg-btn { align-self: flex-start; } }
+
+/* Families page: where the two names meet. The marriage as the wiki holds it: the day, the two of them as they
+   were nearest it (or the wedding photograph, once there is one), what was printed, and who has come of it. */
+.rg-meet { display: grid; gap: var(--space-8); }
+.rg-meet-day { margin: var(--space-3) 0 0; font-size: 24px; line-height: 32px; font-style: italic; color: var(--ink-muted); }
+.rg-meet-day b { font-style: normal; font-weight: 600; color: var(--accent); }
+.rg-meet-story { max-width: 60ch; margin-top: var(--space-4); }
+.rg-meet-story p { margin: 0 0 var(--space-3); }
+.rg-meet-text .rg-more { margin-top: var(--space-2); }
+.rg-meet-art { max-width: 560px; }
+.rg-meet-pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: var(--space-2); }
+.rg-meet-pair figure { margin: 0; }
+.rg-meet-pair figure > a { display: block; }
+.rg-meet-pair img, .rg-meet-pair .mono { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 22%; border: 1px solid var(--rule); padding: 5px; background: var(--photo-mat); }
+.rg-meet-pair img { filter: var(--photo-tone); }
+.rg-meet-pair .mono { display: flex; align-items: center; justify-content: center; border-style: dashed; background: var(--surface-sunk); font-size: 40px; color: var(--ink-muted); }
+.rg-meet-amp { align-self: center; margin-bottom: 64px; font-size: 44px; line-height: 1; font-style: italic; color: var(--accent); }
+.rg-meet-pair figcaption { margin-top: var(--space-2); font-size: var(--t-table); line-height: var(--lh-table); text-align: center; }
+.rg-meet-pair figcaption a { display: block; padding: var(--space-1) 0; }
+.rg-meet-pair figcaption i { display: block; color: var(--ink-muted); }
+.rg-meet-photo { margin: 0; }
+.rg-meet-photo img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); padding: 6px; background: var(--photo-mat); }
+.rg-meet-photo figcaption { margin-top: var(--space-2); font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); }
+.rg-meet-ask { margin: var(--space-6) 0 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--accent); background: var(--ground); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg .rg-meet-ask a { font-weight: 600; color: var(--accent); text-decoration-color: var(--accent); }
+.rg-meet-keeps { list-style: none; display: grid; gap: var(--space-4); margin: var(--space-8) 0 0; padding: 0; }
+.rg .rg-meet-keeps a { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: var(--space-4); height: 100%; padding: var(--space-3); border: 1px solid var(--rule); background: var(--ground); text-decoration: none; font-size: var(--t-table); line-height: var(--lh-table); }
+.rg .rg-meet-keeps a:hover { border-color: var(--accent); }
+.rg-meet-keeps img { display: block; width: 112px; height: 112px; object-fit: cover; object-position: 50% 30%; border: 1px solid var(--rule); background: var(--photo-mat); filter: var(--photo-tone); }
+.rg-meet-keeps img.print { object-position: 0 0; }
+.rg-meet-keeps small { display: block; margin-bottom: var(--space-1); font-size: var(--t-label); line-height: 18px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; font-variant-numeric: lining-nums; color: var(--ink-muted); }
+.rg .rg-meet-h { margin: var(--space-12) 0 var(--space-4); padding-top: var(--space-6); border-top: 1px solid var(--rule); font-size: 26px; line-height: 32px; font-weight: 600; }
+.rg-meet-kids { list-style: none; display: grid; gap: var(--space-4); margin: 0; padding: 0; }
+.rg-meet-kids > li { padding: var(--space-4); border: 1px solid var(--rule); border-top: 3px solid var(--ink); background: var(--ground); }
+.rg .rg-meet-kid { display: flex; align-items: center; gap: var(--space-4); min-height: 88px; text-decoration: none; }
+.rg-meet-kid img, .rg-meet-kid .mono { flex: none; width: 72px; height: 88px; object-fit: cover; object-position: 50% 22%; border: 1px solid var(--rule); background: var(--photo-mat); }
+.rg-meet-kid img { filter: var(--photo-tone); }
+.rg-meet-kid .mono { display: flex; align-items: center; justify-content: center; border-style: dashed; background: var(--surface-sunk); font-size: 22px; letter-spacing: 0.04em; color: var(--ink-muted); }
+.rg-meet-kid b { display: block; font-size: 22px; line-height: 28px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.rg-meet-kid i { display: block; color: var(--ink-muted); }
+.rg-meet-kids .rg-wed { margin: var(--space-2) 0 0; }
+.rg-meet-kids .rg-wed a, .rg-meet-kids .rg-lineage a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; }
+.rg-meet-kids .rg-lineage li { padding: 0; }
+.rg-meet-kids .rg-lineage { margin: var(--space-3) 0 0; padding: var(--space-2) 0 0 var(--space-4); border-top: 1px solid var(--surface-sunk); }
+@media (min-width: 720px) {
+  .rg-meet-keeps { grid-template-columns: 1fr 1fr; }
+  .rg-meet-kids { grid-template-columns: 1fr 1fr; align-items: start; }
+}
+@media (min-width: 900px) {
+  .rg-meet { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: var(--space-12); align-items: start; }
+}
+
+.rg-fcards { display: grid; gap: var(--space-6); margin: var(--space-8) 0 0; padding: 0; list-style: none; }
+.rg .rg-fcard { display: flex; flex-direction: column; height: 100%; background: var(--ground); border: 1px solid var(--rule); border-top: 4px solid var(--viz); text-decoration: none; }
+.rg .rg-fcard:hover { border-color: var(--accent); }
+.rg-fcard-art { display: flex; gap: 2px; height: 168px; padding: var(--space-2); background: var(--surface-sunk); }
+.rg-fcard-art img { flex: 0 1 auto; min-width: 0; height: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 22%; border: 1px solid var(--rule); padding: 3px; background: var(--photo-mat); filter: var(--photo-tone); }
+.rg-fcard-art.n3 img { flex: 1 1 0; }
+.rg-fcard-art .rg-map { flex: 1 1 0; min-width: 0; margin: 0; }
+.rg-fcard-art .rg-map svg { display: block; width: 100%; height: 100%; border: 1px solid var(--rule); background: var(--surface); }
+.rg-fcard-art .rg-map .pt { stroke-width: 2; }
+.rg-fcard-names { display: flex; align-items: center; justify-content: center; flex: 1; padding: var(--space-4); font-size: 22px; line-height: 30px; font-style: italic; text-align: center; color: var(--ink-muted); }
+.rg-fcard > b { margin: var(--space-4) var(--space-4) 0; font-size: 25px; line-height: 30px; font-weight: 600; }
+.rg-fcard > b::after { content: " →"; color: var(--accent); font-weight: 400; }
+.rg-fcard > i { margin: 2px var(--space-4) 0; font-size: var(--t-small); color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.rg-fcard-sum { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; margin: var(--space-3) var(--space-4) 0; font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-fcard-places { margin: auto var(--space-4) 0; padding: var(--space-3) 0 var(--space-4); font-size: var(--t-small); font-style: italic; color: var(--ink-muted); }
+.rg-fcard-sum + .rg-fcard-places { padding-top: var(--space-4); }
+@media (min-width: 720px) { .rg-fcards { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1100px) { .rg-fcards { grid-template-columns: repeat(3, 1fr); } }
+
+/* Pills: a rounded button with, where it has one, its count in a badge; the one chosen is filled in. */
+.rg-pillrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.rg-pillrow > .rg-label { flex: 0 0 100%; color: var(--ink-muted); }
+.rg-pill { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap); padding: 0 16px; border: 1px solid var(--ink-muted); border-radius: 999px; background: var(--surface); font: inherit; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.rg-pill:hover { border-color: var(--accent); color: var(--accent); }
+.rg-pill[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.rg-pill i { margin-right: -8px; min-width: 28px; padding: 2px 8px; border-radius: 999px; background: var(--surface-sunk); font-size: 15px; line-height: 20px; font-weight: 400; font-style: normal; text-align: center; color: var(--ink); font-variant-numeric: lining-nums; }
+.rg-pill[aria-pressed="true"] i { background: color-mix(in srgb, var(--on-accent) 22%, transparent); color: var(--on-accent); }
+
+/* The People page: what narrows the list, then the list, in letters or in generations. */
+.rg-dir { padding-top: var(--space-2); }
+.rg-dir-controls { display: grid; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--rule); }
+.rg-dir-count { margin: 0; font-size: var(--t-small); font-style: italic; color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.rg-letters { position: sticky; top: 60px; z-index: 4; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: var(--space-2) var(--gutter); background: var(--ground); border-bottom: 1px solid var(--rule); }
+.rg-letters::-webkit-scrollbar { display: none; }
+.rg .rg-letters a { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 44px; font-size: 19px; font-weight: 600; text-decoration: none; }
+.rg .rg-letters a:hover { color: var(--accent); }
+.rg-letters a[data-off] { color: var(--rule); pointer-events: none; }
+.rg-dir-group { scroll-margin-top: 60px; }
+.rg .rg-dir-h { margin: var(--space-8) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: 2px solid var(--ink); font-size: 30px; line-height: 36px; font-weight: 500; font-style: normal; }
+.rg .rg-dir-h--gen { font-size: 24px; line-height: 32px; font-style: italic; }
+.rg-people--dir li[hidden], .rg-dir-group[hidden] { display: none; }
+.rg .rg-people--dir li.ref a { grid-template-columns: 1fr; min-height: 56px; padding-left: 58px; }
+.rg-people--dir li.ref b { font-weight: 400; color: var(--ink-muted); }
+.rg-dir-none { margin: var(--space-8) 0 0; color: var(--ink-muted); }
+@media (min-width: 720px) {
+  .rg-letters { top: 0; margin: 0; padding-left: 0; padding-right: 0; }
+  .rg-dir-group { scroll-margin-top: 0; }
+  .rg-people--dir { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1100px) { .rg-people--dir { grid-template-columns: repeat(3, 1fr); } }
+
+/* The research page: a list of notes that shows each one's state under its name, and the kinds of evidence with
+   how many sources are of each. */
+.rg .rg-lines--notes a { display: block; }
+.rg-lines--notes b { font-size: 19px; line-height: 26px; }
+.rg-lines--notes span { display: block; margin-top: 2px; font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); }
+.rg-kinds { display: grid; gap: 0; margin: var(--space-6) 0 0; padding: 0; list-style: none; max-width: 760px; }
+.rg-kinds li { display: grid; grid-template-columns: 72px 1fr; column-gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-top: 1px solid var(--surface-sunk); }
+.rg-kinds b { font-size: 30px; line-height: 36px; font-weight: 500; text-align: right; font-variant-numeric: lining-nums; }
+.rg-kinds strong { display: block; font-size: 19px; font-weight: 600; }
+.rg-kinds span { font-size: var(--t-table); line-height: var(--lh-table); color: var(--ink-muted); }
+.rg-kinds span strong { color: var(--ink); }
+
+/* A page's facts at a glance, in the margin beside its text; under it on a phone. */
+.rg-glance dl { margin: 0; }
+.rg-glance dt { margin-top: var(--space-4); padding-bottom: 2px; border-bottom: 1px solid var(--rule); font-size: var(--t-label); line-height: 20px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); }
+.rg-glance dt:first-child { margin-top: 0; }
+.rg-glance dd { margin: 0; padding: 6px 0 0; font-size: var(--t-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+.rg-glance dl:not(:empty) + .rg-fig, .rg-glance dl:has(dt) + .rg-fig { margin-top: var(--space-6); }
+.rg-glance dl:not(:has(dt)) + .rg-fig { margin-top: 0; }
+.rg-locator figcaption { margin-top: var(--space-2); font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); }
+.rg-locator .pt { fill: var(--ink-muted); fill-opacity: 0.6; }
+.rg-locator .nb { font-size: 15px; fill: var(--ink-muted); paint-order: stroke; stroke: var(--ground); stroke-width: 3px; stroke-linejoin: round; }
+.rg-locator .here { fill: var(--accent); }
+.rg-locator .here-ring { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.rg-map.rg-locator .lb { font-size: 21px; font-style: normal; font-weight: 600; }
+.rg-raw { font-size: var(--t-table); line-height: var(--lh-table); }
+
+/* A card table: a name and what it is, a row to each, with no headings. A block to each on a phone. */
+.rg .rg-card-table { margin-top: 0; }
+.rg-card-table td:first-child { color: var(--ink-muted); }
+.rg-card-table td { overflow-wrap: anywhere; }
+@media (max-width: 719.98px) {
+  .rg-card-table, .rg-card-table tbody, .rg-card-table tr, .rg-card-table td { display: block; }
+  .rg-card-table tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--surface-sunk); }
+  .rg-card-table tr:last-child { border-bottom: 0; }
+  .rg .rg-card-table td { padding: 0; border: 0; }
+  .rg-card-table td:first-child { font-size: var(--t-label); line-height: 20px; letter-spacing: 0.14em; text-transform: uppercase; }
+}
+@media (min-width: 720px) { .rg-card-table td:first-child { width: 8.5em; white-space: normal; } }
+
+/* A scrapbook item: the picture and what is known of it, side by side from 1000px. */
+.rg-item-pics figure { margin: 0 0 var(--space-6); }
+.rg-item-pics a { display: block; }
+.rg-item-pics img { display: block; max-height: 82vh; width: auto; border: 1px solid var(--rule); padding: var(--space-2); background: var(--photo-mat); }
+.rg-item-pics figcaption, .rg-item-hint { margin-top: var(--space-2); font-size: var(--t-small); line-height: var(--lh-small); font-style: italic; color: var(--ink-muted); }
+.rg-item-hint { margin: 0 0 var(--space-6); }
+.rg-files { margin: 0; padding: 0 0 var(--space-4); list-style: none; }
+.rg-files li { padding: var(--space-2) 0; }
+.rg-files i { margin-left: var(--space-2); font-size: var(--t-small); color: var(--ink-muted); }
+.rg-files small { display: block; font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-muted); overflow-wrap: anywhere; }
+@media (min-width: 1000px) {
+  .rg-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12); align-items: start; }
+}
+
+/* What narrows a list: a box to type in, square with a glass in it, and the family side as three choices side by
+   side, all in view, the chosen one filled in. The same two on every page that has them. */
+.rg-narrowing { display: grid; gap: var(--space-3); }
+.rg-find { position: relative; display: block; max-width: 520px; }
+.rg-find svg { position: absolute; left: 14px; top: 50%; width: 22px; height: 22px; margin-top: -11px; fill: none; stroke: var(--ink-muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.rg-find input { display: block; width: 100%; height: 52px; margin: 0; padding: 0 var(--space-3) 0 46px; border: 1px solid var(--ink-muted); border-radius: 0; background: var(--surface); font: inherit; color: var(--ink); -webkit-appearance: none; appearance: none; }
+.rg-find input::placeholder { font-style: italic; color: var(--ink-muted); opacity: 1; }
+.rg-side { display: grid; gap: var(--space-2); }
+.rg-side > .rg-label { color: var(--ink-muted); }
+.rg-side-opts { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ink-muted); background: var(--surface); }
+.rg-side-opts label { position: relative; display: block; }
+.rg-side-opts label + label { border-left: 1px solid var(--ink-muted); }
+.rg-side-opts input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rg-side-opts span { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 50px; padding: 0 var(--space-4); font-size: 18px; line-height: 22px; font-weight: 600; }
+.rg-side-opts i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--viz); }
+.rg-side-opts label:hover span { color: var(--accent); }
+.rg .rg-side-opts input:checked + span { background: var(--ink); color: var(--surface); }
+.rg-side-opts input:checked + span i { box-shadow: 0 0 0 2px var(--surface); }
+.rg-side-opts input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 720px) {
+  .rg-narrowing { grid-template-columns: minmax(0, 440px) auto; justify-content: space-between; align-items: center; gap: var(--space-6); }
+  .rg-side { grid-auto-flow: column; align-items: center; gap: var(--space-3); }
+}
+
+/* On paper: the page without its menus, on white, with every fold that is open kept open. */
+@media print {
+  :root { --ground: #fff; --surface: #fff; --t-body: 11.5pt; --lh-body: 16pt; --t-table: 10.5pt; --lh-table: 14pt; --t-small: 9.5pt; --lh-small: 12.5pt; }
+  .rg-skip, .rg-mast nav, .rg-search-btn, .rg-jump, .rg-crumbs, .rg-help, .rg-foot, .rg-onward, .rg-chart-tools, .rg-item-hint, .rg-readout, .rg-letters, .rg-find, .rg-side { display: none !important; }
+  .rg-mast { position: static; }
+  .rg-sec { padding: 14pt 0; }
+  .rg-band { border: 0; }
+  .rg h2, .rg h3 { break-after: avoid; }
+  .rg tr, .rg figure, .rg-shots li, .rg-people li, .rg-chron li { break-inside: avoid; }
+  .rg a { text-decoration: none; }
+}
+
+/* The top of a folded list: the box, and how many there are. Then its entries, a name with its note at the end of the
+   line, or under it where the names are long. */
+.rg-listtop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); }
+.rg-listtop > .rg-find { flex: 1 1 280px; }
+.rg-sec-sub + .rg-listtop { margin-top: var(--space-6); }
+.rg-listtop + .rg-gen { margin-top: var(--space-4); border-top: 1px solid var(--rule); }
+.rg-gen-note { max-width: 700px; padding-bottom: var(--space-3); font-style: italic; color: var(--ink-muted); }
+.rg-rows { margin: 0; padding: 0 0 var(--space-4); list-style: none; }
+.rg-rows li { display: flex; align-items: center; justify-content: space-between; gap: 0 var(--space-4); min-height: var(--tap); padding: var(--space-2) 0; border-top: 1px solid var(--surface-sunk); font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-rows li[hidden] { display: none; }
+.rg-rows i { flex: none; font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-muted); font-variant-numeric: lining-nums; }
+.rg-rows--under li { display: block; }
+.rg-rows--under i { display: block; }
+@media (min-width: 900px) {
+  .rg-rows { columns: 2; column-gap: var(--space-12); }
+  .rg-rows li { min-height: 0; break-inside: avoid; }
+}
+.rg-body > .rg-find, .rg-body + .rg-find { margin-top: var(--space-4); }
+.rg-find + .rg-dir-count { margin: var(--space-2) 0 var(--space-4); }
+.rg-dir-count + .rg-gen { border-top: 1px solid var(--rule); }
+@media (min-width: 720px) { .rg-pill--apart { margin-left: var(--space-4); } }
+
+/* A profile below its jump bar. What is jumped to stops clear of the bars; the facts, the scrapbook and the rest run
+   the page's whole width, with their prose held to a readable measure. */
+.rg-profile { padding-top: var(--space-2); }
+.rg-profile > .rg-spread { margin-top: var(--space-8); }
+.rg-profile [id] { scroll-margin-top: 60px; }
+@media (min-width: 720px) { .rg-profile [id] { scroll-margin-top: 0; } }
+.rg-full > :not(table) { max-width: 700px; }
+.rg-profile .rg-shots { margin-top: var(--space-3); }
+@media (min-width: 720px) { .rg-full .rg-facts th:nth-child(1) { width: 15%; } .rg-full .rg-facts th:nth-child(2) { width: 52%; } }
+
+/* How to help: the things to send, each with its number; and the questions and errands, as plain lists to read. */
+.rg-ways-help { list-style: none; display: grid; gap: var(--space-3); margin: var(--space-6) 0 0; padding: 0; }
+.rg-ways-help li { padding: var(--space-4); border: 1px solid var(--rule); border-top: 3px solid var(--ink); background: var(--surface); }
+.rg .rg-ways-help h3 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; font-style: italic; }
+.rg-ways-help p { margin: var(--space-2) 0 0; font-size: var(--t-table); line-height: var(--lh-table); }
+.rg-ways-help .rg-ways-n { margin-top: var(--space-1); font-size: var(--t-small); line-height: var(--lh-small); font-weight: 600; color: var(--accent); font-variant-numeric: lining-nums; }
+@media (min-width: 720px) { .rg-ways-help { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1040px) { .rg-ways-help { grid-template-columns: repeat(3, 1fr); } }
+.rg-asks { max-width: 760px; margin: var(--space-2) 0 var(--space-6); padding: 0; list-style: none; }
+.rg-asks li { padding: var(--space-3) 0; border-top: 1px solid var(--surface-sunk); font-size: var(--t-table); line-height: var(--lh-table); overflow-wrap: anywhere; }
+.rg-asks li:first-child { border-top: 1px solid var(--rule); }
+.rg-gen--stack > summary { flex-wrap: wrap; row-gap: 0; }
+.rg-gen--stack > summary b { white-space: nowrap; }
+.rg-gen--stack > summary i { white-space: normal; }
+.rg-gen--stack[open] { padding-bottom: var(--space-4); }

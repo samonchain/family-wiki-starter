@@ -1,0 +1,36 @@
+---
+// One life, in order: dated events down a hairline rule. A filled square is the person's own event,
+// an open square something that happened to a relative, a dotted square a gap in the record.
+import { graph, possessive, prettyDate } from '../lib/graph';
+import Conf from './Conf.astro';
+const { id } = Astro.props;
+const g = await graph();
+const p = g.person[id];
+const rows = g.chronologyOf(id);
+const dayMonth = (d: string) => prettyDate(d).replace(/\s*\d{4}$/, '');
+---
+{rows.some((r: any) => r.kind !== 'gap') && (
+  <section>
+    <h2 class="rg-h">{possessive(p)} life, in order</h2>
+    <ol class="rg-chron">
+      {rows.map((r: any) => (
+        <li class:list={{ 'is-kin': r.kind === 'kin', 'is-gap': r.kind === 'gap' }}>
+          <span class="rg-chron-yr">{r.kind === 'gap' ? '?' : <>{r.circa ? 'c. ' : ''}{r.date.slice(0, 4)}{dayMonth(r.date) && <small>{dayMonth(r.date)}</small>}</>}</span>
+          <i class="rg-chron-pt"></i>
+          <span class="rg-chron-what">
+            {r.text}{r.pre}{r.link && <a href={r.link.href}>{r.link.text}</a>}{r.post}
+            <span class="rg-chron-where">
+              {r.kind === 'gap'
+                ? <span class="rg-conf rg-conf--none">{r.note ?? 'Not found'}</span>
+                : <>
+                    {r.place && g.place[r.place] ? <a class="rg-sc" href={`/places/${r.place}`}>{g.place[r.place].data.name}</a> : r.noPlace && <span>{r.noPlace}</span>}
+                    {r.where && <span>{r.where}</span>}
+                    <Conf text={r.confidence} />
+                  </>}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  </section>
+)}

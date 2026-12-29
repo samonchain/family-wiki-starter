@@ -1,0 +1,17 @@
+---
+// Events in order down a rule: the date, what happened and where. The first few show; the rest are folded.
+import { graph, prettyDate } from '../lib/graph';
+const { events, max = 6 } = Astro.props as { events: any[]; max?: number };
+const g = await graph();
+const parts = [events.slice(0, max), events.slice(max)];
+if (parts[1].length === 1) parts[0].push(parts[1].pop()!);
+---
+{parts.map((list, i) => {
+  if (!list.length) return null;
+  const rows = (
+    <ol class="rg-moments">
+      {list.map((ev: any) => <li><time>{prettyDate(ev.data.date)}</time><a href={`/events/${ev.id}`}>{ev.data.name}</a>{g.place[ev.data.place] && <i>{g.place[ev.data.place].data.name}</i>}</li>)}
+    </ol>
+  );
+  return i === 0 ? rows : <details class="rg-fold"><summary><span>Show the rest</span><i>{list.length} more</i></summary>{rows}</details>;
+})}

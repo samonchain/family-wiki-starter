@@ -1,0 +1,22 @@
+---
+// A person's family and where else they appear: the way from one profile to the next.
+import { graph, lifespan } from '../lib/graph';
+const { id } = Astro.props;
+const g = await graph();
+const d = g.person[id].data;
+const person = (x: string) => g.person[x];
+const placeName = (x?: string) => (x && g.place[x] ? g.place[x].data.name : '');
+// A cemetery's page is named with its town, which the burial line gives beside it: show the name alone.
+const cemeteryName = (x: string) => g.place[x].data.name.split(',')[0];
+const children = g.childrenOf(id), siblings = g.siblingsOf(id), spouses = g.spousesOf(id), events = g.eventsOf(id);
+const orgs = g.organizations.filter((o: any) => (o.data.people ?? []).some((x: any) => x.id === id));
+---
+<dl class="rg-kin">
+  {d.parents.length > 0 && <><dt>Parents</dt>{d.parents.map((x: any) => <dd><a href={`/people/${x.id}`}>{person(x.id)?.data.name ?? x.id}</a> {person(x.id) && <i>{lifespan(person(x.id))}</i>} {x.kind === 'adoptive' && <span class="tag adoptive" title={x.basis}>adoptive</span>}</dd>)}</>}
+  {spouses.length > 0 && <><dt>Married</dt>{spouses.map((s: any) => <dd><a href={`/people/${s.id}`}>{s.data.name}</a> <i>{lifespan(s)}</i></dd>)}</>}
+  {children.length > 0 && <><dt>Children</dt>{children.map((c: any) => <dd><a href={`/people/${c.id}`}>{c.data.name}</a> <i>{lifespan(c)}</i></dd>)}</>}
+  {siblings.length > 0 && <><dt>Siblings</dt>{siblings.map((c: any) => <dd><a href={`/people/${c.id}`}>{c.data.name}</a> <i>{lifespan(c)}</i></dd>)}</>}
+  {d.buried && <><dt>Buried</dt><dd><span>{g.place[d.buried.cemetery] ? <a href={`/places/${d.buried.cemetery}`}>{cemeteryName(d.buried.cemetery)}</a> : d.buried.cemetery}{placeName(d.buried.place) && <>{d.buried.cemetery ? ', ' : ''}<a href={`/places/${d.buried.place}`}>{placeName(d.buried.place)}</a></>}</span></dd></>}
+  {events.length > 0 && <><dt>Events</dt>{events.map((e: any) => <dd><a href={`/events/${e.id}`}>{e.data.name}</a></dd>)}</>}
+  {orgs.length > 0 && <><dt>Organizations</dt>{orgs.map((o: any) => <dd><a href={`/organizations/${o.id}`}>{o.data.name}</a></dd>)}</>}
+</dl>

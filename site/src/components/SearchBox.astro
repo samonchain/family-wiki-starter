@@ -1,0 +1,9 @@
+---
+// A search box in the run of a page, for readers who would not look for the masthead's button. It looks like a box
+// to type in and opens the search panel, where the typing happens. Without the script it is not shown.
+const { label = 'Find someone in the family' } = Astro.props;
+---
+<button class="rg-findbox" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+  <span>{label}</span>
+</button>

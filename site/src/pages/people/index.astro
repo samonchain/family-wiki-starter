@@ -1,0 +1,147 @@
+---
+// The People page: the directory of everyone. It is one list that can be narrowed where it stands (by a
+// name typed into it, by side, to those with a photograph) and put in either of two orders: by surname with a
+// letter to jump to, or by generation with the eldest first. Each row has a face where there is one.
+import Base from '../../layouts/Base.astro';
+import FindField from '../../components/FindField.astro';
+import PageHead from '../../components/PageHead.astro';
+import SideChoice from '../../components/SideChoice.astro';
+import { plural, sideLabel } from '../../lib/family';
+import { lifespan } from '../../lib/graph';
+import { model } from '../../lib/viz';
+const m = await model();
+const { g, totals } = m;
+// The name a person is filed under: the last word of their name, past any maiden name, nickname, "of somewhere" or
+// Jr. A name the wiki writes with a maiden name in brackets, Anna (Reed) Moss, is also listed under that name,
+// as a line that points to where she is filed.
+const surname = (p: any) => p.data.name.replace(/\s*\([^)]*\)/g, '').replace(/\s*[“"][^”"]*[”"]/g, '').split(/ of /)[0].replace(/,?\s+(Jr\.?|Sr\.?|II|III|IV|\d+(?:d|nd|rd|th))$/, '').trim().split(/\s+/).pop() ?? '';
+const rows = g.people.map((p: any) => {
+  // The line someone was born to; where only the pages of the two sides list them, the side whose name they bear.
+  const line = g.familiesOf(p.id)[0], fam = line?.data.kind === 'line' ? line : g.ownFamilies(p.id)[0];
+  const face = m.face(p.id);
+  return {
+    p, sur: surname(p), face,
+    fam: fam ? fam.data.name.replace(/^The /, '') : sideLabel[p.data.side],
+    born: p.data.born?.date ?? '9999',
+  };
+});
+const maiden = (p: any) => [...p.data.name.matchAll(/\(([^)]*)\)/g)].map((x: any) => x[1]).filter((x: string) => /^[A-Z][\p{L}’'.-]+(?: [A-Z][\p{L}’'.-]+)?$/u.test(x));
+const text = (r: any) => `${r.p.data.name} ${(r.p.data.aliases ?? []).join(' ')} ${r.fam} ${lifespan(r.p)}`.toLowerCase();
+const refs = rows.flatMap((r) => maiden(r.p).filter((x: string) => x !== r.sur).map((x: string) => ({ ...r, sur: x.split(' ').pop()!, under: r.sur })));
+const byName = [...rows, ...refs].sort((a: any, b: any) => a.sur.localeCompare(b.sur) || a.p.data.name.localeCompare(b.p.data.name));
+const letters = [...new Set(byName.map((r) => r.sur[0]?.toUpperCase() ?? '?'))];
+const gens = [...new Set(rows.map((r) => r.p.data.generation))].sort((a: any, b: any) => b - a);
+const genLabel = (n: number) => g.generationLabel(n) || 'An earlier generation, birth dates not found';
+const withPhoto = rows.filter((r) => r.face).length;
+---
+<Base title="People">
+  <PageHead kicker="People" title="Everyone in the family" lede={`${totals.people} ${plural(totals.people, 'person', 'people')} over ${totals.generations} ${plural(totals.generations, 'generation')}${totals.dated ? `, from ${totals.from} to now` : ''}. Type a name to narrow the list, or go through it by letter or by generation. A married woman is under both her names.`} />
+
+  <section class="rg-sec rg-dir" data-dir>
+    <div class="rg-in">
+      <div class="rg-dir-controls">
+        <div class="rg-narrowing">
+          <FindField label="Find someone" placeholder="A name, a family, a year" />
+          <SideChoice name="people-side" />
+        </div>
+        <div class="rg-pillrow" role="group" aria-label="In what order">
+          <span class="rg-label">In order of</span>
+          <button type="button" class="rg-pill" data-order="name" aria-pressed="true">Surname, A to Z</button>
+          <button type="button" class="rg-pill" data-order="gen" aria-pressed="false">Generation, eldest first</button>
+          <button type="button" class="rg-pill rg-pill--apart" data-photo aria-pressed="false">Only those with a photograph <i>{withPhoto}</i></button>
+        </div>
+        <p class="rg-dir-count" data-count aria-live="polite">{rows.length} people</p>
+      </div>
+
+      <div data-list="name">
+        <nav class="rg-letters" aria-label="Jump to a letter">{letters.map((l) => <a href={`#l-${l}`} data-letter={l}>{l}</a>)}</nav>
+        {letters.map((l) => (
+          <section class="rg-dir-group" id={`l-${l}`}>
+            <h2 class="rg-dir-h">{l}</h2>
+            <ul class="rg-people rg-people--dir">
+              {byName.filter((r: any) => (r.sur[0]?.toUpperCase() ?? '?') === l).map((r: any) => r.under ? (
+                <li class="ref" data-ref data-text={text(r)} data-side={r.p.data.side} data-photo={r.face ? '1' : ''}>
+                  <a href={`/people/${r.p.id}`}><b>{r.p.data.name}</b><i>listed under {r.under}</i></a>
+                </li>
+              ) : (
+                <li data-text={text(r)} data-side={r.p.data.side} data-photo={r.face ? '1' : ''}>
+                  <a href={`/people/${r.p.id}`}>
+                    {r.face ? <img src={r.face.small} alt="" loading="lazy" /> : <span class="mono" aria-hidden="true">{m.initials(r.p.data.name)}</span>}
+                    <b>{r.p.data.name}</b>
+                    <i>{lifespan(r.p)} · {r.fam}</i>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <div data-list="gen" hidden>
+        {gens.map((n: any) => (
+          <section class="rg-dir-group">
+            <h2 class="rg-dir-h rg-dir-h--gen">{genLabel(n)}</h2>
+            <ul class="rg-people rg-people--dir">
+              {rows.filter((r) => r.p.data.generation === n).sort((a, b) => a.born.localeCompare(b.born) || a.p.data.name.localeCompare(b.p.data.name)).map((r) => (
+                <li data-text={text(r)} data-side={r.p.data.side} data-photo={r.face ? '1' : ''}>
+                  <a href={`/people/${r.p.id}`}>
+                    {r.face ? <img src={r.face.small} alt="" loading="lazy" /> : <span class="mono" aria-hidden="true">{m.initials(r.p.data.name)}</span>}
+                    <b>{r.p.data.name}</b>
+                    <i>{lifespan(r.p)} · {r.fam}</i>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <p class="rg-dir-none" data-none hidden><i>No one matches. Try fewer letters, or another spelling.</i></p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  // One list, narrowed where it stands. The name typed, the side and "with a photograph" hide the rows that do not
+  // match, then the groups and letters left empty; the order buttons swap which of the two lists is showing.
+  const root = document.querySelector<HTMLElement>('[data-dir]')!;
+  const q = root.querySelector<HTMLInputElement>('[data-q]')!;
+  const lists = [...root.querySelectorAll<HTMLElement>('[data-list]')];
+  const sides = root.querySelector<HTMLElement>('[data-side-choice]')!;
+  const photo = root.querySelector<HTMLButtonElement>('[data-photo].rg-pill')!;
+  const orders = [...root.querySelectorAll<HTMLButtonElement>('[data-order]')];
+  const count = root.querySelector<HTMLElement>('[data-count]')!;
+  const none = root.querySelector<HTMLElement>('[data-none]')!;
+  const apply = () => {
+    const text = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const side = sides.querySelector<HTMLInputElement>('input:checked')?.value ?? '';
+    const pic = photo.getAttribute('aria-pressed') === 'true';
+    let shown = 0;
+    for (const list of lists) {
+      let inList = 0;
+      for (const group of list.querySelectorAll<HTMLElement>('.rg-dir-group')) {
+        let n = 0;
+        for (const li of group.querySelectorAll<HTMLElement>('li')) {
+          const ok = text.every((t) => li.dataset.text!.includes(t)) && (!side || li.dataset.side === side || li.dataset.side === 'both') && (!pic || li.dataset.photo === '1');
+          li.hidden = !ok;
+          if (ok) n++;
+          if (ok && !('ref' in li.dataset)) inList++;
+        }
+        group.hidden = n === 0;
+        if (group.id) { const a = list.querySelector<HTMLElement>(`[data-letter="${group.id.slice(2)}"]`); if (a) a.toggleAttribute('data-off', n === 0); }
+      }
+      if (!list.hidden) shown = inList;
+    }
+    count.textContent = `${shown} ${shown === 1 ? 'person' : 'people'}`;
+    none.hidden = shown > 0;
+  };
+  q.addEventListener('input', apply);
+  sides.addEventListener('change', apply);
+  photo.addEventListener('click', () => { photo.setAttribute('aria-pressed', String(photo.getAttribute('aria-pressed') !== 'true')); apply(); });
+  orders.forEach((b) => b.addEventListener('click', () => {
+    orders.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    lists.forEach((l) => (l.hidden = l.dataset.list !== b.dataset.order));
+    apply();
+  }));
+  // Coming back to the page, a browser puts back what was typed and chosen: the list follows it.
+  apply();
+</script>

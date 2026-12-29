@@ -1,0 +1,103 @@
+---
+// Several lives as bars on one time scale: the person's parents, the person, their spouses and children.
+// A known life is a solid bar. Where no death record is found the bar stops at the last record that
+// names the person and runs on dotted. Drawn twice from the same rows: wide, with names in a column
+// beside the bars, and for a phone, with each name on its own line above its bar.
+import { fitName, graph } from '../lib/graph';
+const { id } = Astro.props;
+const g = await graph();
+const self = g.person[id];
+const yr = (d?: string) => (d ? Number(d.slice(0, 4)) : null);
+const now = new Date().getFullYear();
+const parents = self.data.parents.map((x: any) => g.person[x.id]).filter(Boolean).sort((a: any, b: any) => (a.data.sex === 'm' ? -1 : 1) - (b.data.sex === 'm' ? -1 : 1));
+const spouses = self.data.spouses.map((s: string) => g.person[s]).filter(Boolean);
+const children = g.childrenOf(id);
+const people = [...new Set([...parents, self, ...spouses, ...children])].filter((p: any) => yr(p.data.born?.date));
+
+const rows = people.map((p: any) => {
+  const b = yr(p.data.born.date)!, d = yr(p.data.died?.date), c = p.data.born.circa ? 'c. ' : '';
+  const last = g.lastSeen(p.id);
+  if (d && !p.data.living) return { p, b, end: d, open: false, label: `${c}${b}–${d}` };
+  if (p.data.living) return { p, b, end: now, open: false, label: `b. ${c}${b}` };
+  return last && last > b
+    ? { p, b, end: last, open: true, label: `b. ${c}${b}; last record ${last}` }
+    : { p, b, end: b, open: true, label: `b. ${c}${b}; death not found` };
+});
+const show = rows.length > 1 && rows.some((r) => r.p === self);
+const lo = Math.floor(Math.min(...rows.map((r) => r.b), now) / 50) * 50;
+const hi = Math.max(Math.ceil(Math.max(...rows.map((r) => r.end + (r.open ? 20 : 0)), 0) / 50) * 50, lo + 100);
+const round = (n: number) => Math.round(n * 10) / 10;
+
+function draw(wide: boolean) {
+  const W = wide ? 1008 : 340, X0 = wide ? 208 : 2, X1 = wide ? 1000 : 336, ROW = wide ? 28 : 54;
+  const mid = wide ? 20 : 38, tail = wide ? 61 : 28;
+  const step = hi - lo > (wide ? 300 : 150) ? 100 : 50;
+  const x = (year: number) => round(X0 + ((year - lo) * (X1 - X0)) / (hi - lo));
+  const ticks: number[] = [];
+  for (let t = lo; t <= hi; t += step) ticks.push(t);
+  const axis = ROW * rows.length + (wide ? 16 : 8);
+  const bars = rows.map((r, i) => {
+    const y = ROW * i, x1 = x(r.b), x2 = Math.max(x(r.end), x1 + 2);
+    if (!wide) {
+      // On a phone the dates sit at the end of the name's line; an open life says where its record stops beside the bar, if there is room.
+      const short = r.open ? r.label.split('; ')[0] : r.label, note = r.open ? r.label.split('; ')[1] : '';
+      const noteWidth = note.length * 7, after = x2 + tail + 14;
+      const nx = after + noteWidth <= X1 ? after : x1 - 8 - noteWidth >= X0 ? x1 - 8 : null;
+      return { ...r, y, x1, x2, label: short, lx: X1, ly: y + 22, anchor: 'end', nameY: y + 22, name: fitName(r.p, Math.floor((X1 - short.length * 7 - 14) / 8.6)),
+        note: nx === null ? '' : note, nx, nanchor: nx === after ? 'start' : 'end' };
+    }
+    const after = r.open ? x2 + tail + 16 : x2 + 9, width = r.label.length * 6.6;
+    const left = after + width > 1004 && x1 - 8 - width > X0;
+    return { ...r, y, x1, x2, lx: left ? x1 - 8 : after, ly: y + 24, anchor: left ? 'end' : 'start', nameY: y + 25, name: fitName(r.p, 27), note: '', nx: null, nanchor: 'start' };
+  });
+  // A hairline from the parents' rows down to the start of each child's bar.
+  const born: string[] = [], adopted: string[] = [];
+  for (const r of bars) {
+    const links = r.p.data.parents.map((k: any) => ({ k, row: bars.find((o) => o.p.id === k.id) })).filter((l: any) => l.row);
+    if (!links.length) continue;
+    const top = Math.min(...links.map((l: any) => l.row.y));
+    (links.every((l: any) => l.k.kind === 'adoptive') ? adopted : born).push(`M${r.x1} ${top + mid}V${r.y + mid}`);
+  }
+  return { wide, W, H: axis + 28, X0, X1, axis, mid, tail, ticks, x, bars, born, adopted };
+}
+const views = [draw(true), draw(false)];
+const any = views[0];
+const gens = 1 + (rows.some((r) => parents.includes(r.p)) ? 1 : 0) + (rows.some((r) => children.includes(r.p)) ? 1 : 0);
+const title = gens === 3 ? 'Three generations on one scale' : gens === 2 ? 'Two generations on one scale' : 'Two lives on one scale';
+const label = `Lifespans from ${lo} to ${hi}: ${rows.map((r) => `${r.p.data.name}, ${r.label}`).join('; ')}`;
+---
+{show && (
+  <section>
+    <h2 class="rg-h">{title}</h2>
+    {views.map((v) => (
+      <div class:list={['rg-spans-scroll', v.wide ? 'from-900' : 'below-900']}>
+        <svg class:list={['rg-spans', { 'rg-spans--narrow': !v.wide }]} viewBox={`0 0 ${v.W} ${v.H}`} role="img" aria-label={label}>
+          <path class="tick" d={v.ticks.map((t) => `M${v.x(t)} 0V${v.axis}`).join('')} />
+          <path class="axis" d={`M${v.X0} ${v.axis}H${v.X1}`} />
+          {v.ticks.map((t, i) => {
+            const last = i === v.ticks.length - 1, first = i === 0 && !v.wide;
+            return <text class="yr" x={last ? v.X1 + (v.wide ? 4 : 2) : first ? v.X0 : v.x(t)} y={v.axis + 20} text-anchor={last ? 'end' : first ? 'start' : 'middle'}>{t}</text>;
+          })}
+          {v.born.length > 0 && <path class="desc" d={v.born.join('')} />}
+          {v.adopted.length > 0 && <path class="desc adopt" d={v.adopted.join('')} />}
+          {v.bars.map((r) => (
+            <>
+              <a href={`/people/${r.p.id}`}><text class:list={{ self: r.p === self }} x="0" y={r.nameY}>{r.name}</text></a>
+              <rect class:list={['life', { self: r.p === self }]} x={r.x1} y={r.y + v.mid - 3} width={round(r.x2 - r.x1)} height="6" />
+              {r.open && <path class:list={['open', { self: r.p === self }]} d={`M${r.x2 + 6} ${r.y + v.mid}H${Math.min(r.x2 + 6 + v.tail, v.X1)}`} />}
+              <text class="span" x={r.lx} y={r.ly} text-anchor={r.anchor}>{r.label}</text>
+              {r.note && <text class="span" x={r.nx} y={r.y + v.mid + 5} text-anchor={r.nanchor}>{r.note}</text>}
+            </>
+          ))}
+        </svg>
+      </div>
+    ))}
+    <p class="rg-key">
+      <span><i class="self"></i>This life</span>
+      <span><i class="life"></i>Birth to death, or to today for the living</span>
+      {rows.some((r) => r.open) && <span><i class="open"></i>No death record: the bar stops at the last record that names them</span>}
+      {any.born.length > 0 && <span><i></i>Born to</span>}
+      {any.adopted.length > 0 && <span><i class="adopt"></i>Adopted by, as the family tells it</span>}
+    </p>
+  </section>
+)}

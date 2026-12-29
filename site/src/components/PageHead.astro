@@ -1,0 +1,29 @@
+---
+import { sideClass } from '../lib/family';
+// The head of every page but the home page and a profile: the way back, what kind of page it is, its title, what it
+// is in a sentence or two, and its numbers. Whatever is put in the `art` slot stands beside it on a wide screen.
+// `trail` is the pages above this one, as [words, address]; the page itself is added at the end.
+interface Props { kicker: string; title: string; trail?: [string, string][]; lede?: string; stats?: ([string, any] | false | null | undefined | 0 | '')[]; side?: string; }
+const { kicker, title, trail = [], lede, stats = [], side } = Astro.props as Props;
+const shown = stats.filter(Boolean) as [string, any][];
+const art = Astro.slots.has('art');
+---
+{trail.length > 0 && (
+  <nav class="rg-crumbs" aria-label="Where this page sits">
+    <div class="rg-in">
+      {trail.map(([text, href]) => <><a href={href}>{text}</a><span aria-hidden="true">›</span></>)}<span aria-current="page">{title}</span>
+    </div>
+  </nav>
+)}
+<header class:list={['rg-fhead', sideClass(side)]}>
+  <div class:list={['rg-in', { 'rg-fhead--art': art }]}>
+    <div>
+      <p class="kicker">{kicker}</p>
+      <h1 class:list={{ long: title.length > 52 }}>{title}</h1>
+      {lede && <p class="rg-flede">{lede}</p>}
+      <slot />
+      {shown.length > 0 && <dl class="rg-stats">{shown.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+    </div>
+    <slot name="art" />
+  </div>
+</header>

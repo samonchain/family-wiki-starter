@@ -1,0 +1,42 @@
+---
+// Every source, folded by the kind of evidence it is, under a box to search them; then the pages kept as they were
+// found, which the readings above are made from. A source of more than one kind is under the first its page names.
+import Base from '../../layouts/Base.astro';
+import { plural } from '../../lib/family';
+import FindField from '../../components/FindField.astro';
+import PageHead from '../../components/PageHead.astro';
+import { captureTitle, graph, prettyDate } from '../../lib/graph';
+import { EVIDENCE, evidenceOf } from '../../lib/labels';
+const g = await graph();
+const when = (s: any) => (/^\d{4}(-\d\d){0,2}$/.test(s.data.date ?? '') ? prettyDate(s.data.date) : '');
+const byDate = (a: any, b: any) => (a.data.date ?? '9').localeCompare(b.data.date ?? '9') || a.data.name.localeCompare(b.data.name);
+const cap = (t = '') => (t ? t[0].toUpperCase() + t.slice(1) : '');
+const row = (s: any) => ({ id: s.id, name: s.data.name, note: [when(s), s.data.kind].filter(Boolean).join(' · ') });
+const groups = [
+  ...EVIDENCE.map((k) => ({ label: k.label, note: k.note, list: g.sources.filter((s: any) => evidenceOf(s)[0]?.k === k.k).sort(byDate).map(row) })),
+  { label: 'Not yet sorted', note: '', list: g.sources.filter((s: any) => !evidenceOf(s).length).sort(byDate).map(row) },
+  { label: 'Pages kept as they were found', note: 'Web pages, records and conversations, whole and unedited. The readings above are made from them.', list: g.captures.map((s: any) => ({ id: s.id, name: captureTitle(s), note: cap(s.data.source_type) })).sort((a: any, b: any) => a.name.localeCompare(b.name)) },
+].filter((x) => x.list.length);
+---
+<Base title="Sources">
+  <PageHead kicker="Sources" title="What the archive rests on" trail={[['Explore', '/explore'], ['The research', '/research']]} lede={`${g.sources.length} ${plural(g.sources.length, 'source has', 'sources have')} been read. Each has a page that says how much of it was read, quotes the passages relied on, and lists the pages that rest on it.`} />
+
+  <section class="rg-sec rg-band">
+    <div class="rg-in" data-foldlist>
+      <div class="rg-listtop"><FindField label="Find a source" placeholder="A name, a town, a newspaper, a year" />
+      <p class="rg-dir-count" data-count data-all={`${g.sources.length + g.captures.length} in all`} aria-live="polite">{g.sources.length + g.captures.length} in all</p></div>
+      {groups.map((x) => (
+        <details class="rg-gen" data-group>
+          <summary><span>{x.label}</span><i data-n>{x.list.length}</i></summary>
+          {x.note && <div class="rg-gen-note">{x.note}</div>}
+          <ul class="rg-rows rg-rows--under">{x.list.map((s: any) => <li><a href={`/sources/${s.id}`}>{s.name}</a>{s.note && <i>{s.note}</i>}</li>)}</ul>
+        </details>
+      ))}
+      <p class="rg-dir-none" data-none hidden><i>No source matches. Try fewer letters, or another spelling.</i></p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import '../../lib/foldlist';
+</script>

@@ -1,0 +1,80 @@
+---
+// Explore: the ways of looking at the whole family at once. By family (the bubbles), by place (the
+// maps), by year (a bar for each family) and by face (everyone with a photograph), then the site's full lists.
+// Each is drawn at build time from the wiki and leads to the pages behind it.
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Bubbles from '../components/Bubbles.astro';
+import FamilyYears from '../components/FamilyYears.astro';
+import PlaceMap from '../components/PlaceMap.astro';
+import { fitName, lifespan } from '../lib/graph';
+import { plural, TWO } from '../lib/family';
+import { model } from '../lib/viz';
+const m = await model();
+const { g, totals } = m;
+const views = [['family', 'By family'], ['place', 'By place'], ['year', 'By year'], ['face', 'By face'], ['lists', 'The lists']];
+---
+<Base title="Explore">
+  <PageHead kicker="Explore" title="Four ways to look at the family" lede="The whole family at once: by family, by place, by year and by face. Then the full lists of everything the wiki holds." />
+  <nav class="rg-jump" aria-label="On this page"><div class="rg-in">{views.map(([id, text]) => <a href={`#${id}`}>{text}</a>)}</div></nav>
+
+  <section class="rg-sec" id="family">
+    <div class="rg-in">
+      <p class="kicker">By family</p>
+      <h2 class="rg-sec-h">{totals.families > 1 ? `${totals.families} families, sized by their people` : 'One family so far'}</h2>
+      <p class="rg-sec-sub">{TWO ? 'A ring for each side. Inside it, the name itself and every family that married in.' : 'The largest circle is the name itself; the others are the families that married in.'}</p>
+      <Bubbles />
+      <p class="rg-more"><a href="/families">{totals.families > 1 ? `All ${totals.families} families, with their stories` : 'The family, with its story'}</a></p>
+    </div>
+  </section>
+
+  <section class="rg-sec rg-band" id="place">
+    <div class="rg-in">
+      <p class="kicker">By place</p>
+      <h2 class="rg-sec-h">{totals.places} places</h2>
+      <p class="rg-sec-sub">Where the family was born, died and buried, and where things happened to them. Each dot is placed from the coordinates on that place’s page, which are approximate.</p>
+      {m.regions.length > 0 && <div class:list={[{ 'rg-split rg-split--even': m.regions.length > 1 }]}>
+        {m.regions.map((r: any, i: number) => <div><h3 class="rg-mh">{r.label}</h3><PlaceMap region={r.id} labels={i ? 7 : 9} /></div>)}
+      </div>}
+      <p class="rg-more"><a href="/places">All {totals.places} places</a></p>
+    </div>
+  </section>
+
+  <section class="rg-sec" id="year">
+    <div class="rg-in">
+      <p class="kicker">By year</p>
+      <h2 class="rg-sec-h">How far back each family is known</h2>
+      <p class="rg-sec-sub">A bar for each family, from the earliest date on its pages to the latest, or to the present where someone in it is living. Choose one to open that family.</p>
+      <FamilyYears />
+      <p class="rg-more"><a href="/timeline">Every dated birth, death and event, in order</a></p>
+    </div>
+  </section>
+
+  <section class="rg-sec rg-band" id="face">
+    <div class="rg-in">
+      <p class="kicker">By face</p>
+      <h2 class="rg-sec-h">{m.allFaces.length} faces</h2>
+      <p class="rg-sec-sub">A portrait of each person who has one, the eldest first; the living are left out. {totals.people - totals.withPhoto} of the {totals.people} people have no photograph yet.</p>
+      <ul class="rg-faces">
+        {m.allFaces.map((f: any) => <li><a href={`/people/${f.id}`}><img src={f.small} alt="" loading="lazy" /><b>{fitName(f.p, 24)}</b><i>{lifespan(f.p)}</i></a></li>)}
+      </ul>
+      <p class="rg-more"><a href="/scrapbook">The whole scrapbook</a></p>
+    </div>
+  </section>
+
+  <section class="rg-sec" id="lists">
+    <div class="rg-in">
+      <p class="kicker">The lists</p>
+      <h2 class="rg-sec-h">Everything, in full</h2>
+      <ul class="rg-lists">
+        <li><a href="/people"><b>Everyone, A to Z</b><i>{totals.people} people, by surname or by generation</i></a></li>
+        <li><a href="/families"><b>Families</b><i>{totals.families} families, each with its story</i></a></li>
+        <li><a href="/places"><b>Places</b><i>{totals.places} towns, farms and parishes, and {totals.cemeteries} cemeteries</i></a></li>
+        <li><a href="/timeline"><b>Timeline</b><i>Every dated birth, death and event</i></a></li>
+        <li><a href="/scrapbook"><b>Scrapbook</b><i>{totals.media} photographs, papers and printed pages</i></a></li>
+        <li><a href="/research"><b>The research</b><i>What is still open, and how each thing is known</i></a></li>
+        <li><a href="/sources"><b>Sources</b><i>{totals.sources} {plural(totals.sources, 'source')}, and how each was read</i></a></li>
+      </ul>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,75 @@
+---
+// A scrapbook item. The picture is the page: it stands large with everything known about it beside it, or under it
+// on a phone; then who is in it, its files, and the items before and after it in the same category.
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import PeopleList from '../../components/PeopleList.astro';
+import { bodyOf, graph, prettyDate, thumb } from '../../lib/graph';
+import { KIND, sectionOf } from '../../lib/labels';
+export async function getStaticPaths() {
+  const g = await graph();
+  return g.media.map((e: any) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props;
+const g = await graph();
+const d = e.data;
+const sect = sectionOf(d.kind);
+// The pictures in the page's text, taken out of it to stand on their own; what is left is the table and the notes.
+const pics: { src: string; alt: string }[] = [];
+const text = bodyOf(e).replace(/<p>\s*((?:<img\b[^>]*>\s*(?:<br\s*\/?>\s*)?)+)<\/p>/g, (_, imgs) => {
+  for (const [tag] of imgs.matchAll(/<img\b[^>]*>/g)) pics.push({ src: /src="([^"]*)"/.exec(tag)?.[1] ?? '', alt: /alt="([^"]*)"/.exec(tag)?.[1] ?? '' });
+  return '';
+});
+if (!pics.length && thumb(e)) pics.push({ src: thumb(e)!, alt: d.name });
+const un = (t: string) => t.replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, '’').replace(/&#x26;|&amp;/g, '&');
+// A file by what it is, from the way the archive names its files, and its type.
+const fileName = (f: string) => {
+  const type = f.split('.').pop()!.toUpperCase().replace('JPG', 'JPEG').replace('JP2', 'JPEG 2000');
+  const what = /-page\.|-page-\d/.test(f) ? 'The whole page' : /crop/.test(f) ? 'The part that matters, cropped' : /\.pdf$/i.test(f) ? 'The document' : 'The picture';
+  return { what, type };
+};
+const people = g.named(d.people);
+const source = g.source[d.source];
+const list = g.media.filter((m: any) => sect.kinds.includes(m.data.kind)).sort((a: any, b: any) => (a.data.date ?? '9').localeCompare(b.data.date ?? '9') || a.id.localeCompare(b.id));
+const at = list.indexOf(e), prev = list[at - 1], next = list[at + 1];
+---
+<Base title={d.name}>
+  <PageHead kicker={[KIND[d.kind], d.date && prettyDate(d.date)].filter(Boolean).join(' · ')} title={d.name} trail={[['Scrapbook', '/scrapbook'], [sect.label, `/scrapbook#${sect.id}`]]} />
+
+  <section class="rg-sec rg-band">
+    <div class:list={['rg-in', { 'rg-item': pics.length > 0 }]}>
+      {pics.length > 0 && (
+        <div class="rg-item-pics">
+          {pics.map((x) => <figure><a href={x.src}><img src={x.src} alt={un(x.alt)} /></a>{x.alt && <figcaption>{un(x.alt)}</figcaption>}</figure>)}
+          <p class="rg-item-hint">Tap a picture for its full size.</p>
+        </div>
+      )}
+      <div class="rg-body rg-item-text">
+        <Fragment set:html={text} />
+        {source && <p class="rg-more"><a href={`/sources/${source.id}`}>The source it came from</a></p>}
+        <details class="rg-fold">
+          <summary><span>Files</span><i>{d.files.length}</i></summary>
+          <ul class="rg-files">{d.files.map((f: string) => { const n = fileName(f); return <li><a href={`/media/${f}`}>{n.what}</a> <i>{n.type}</i><small>{f}</small></li>; })}</ul>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  {people.length > 0 && (
+    <section class="rg-sec">
+      <div class="rg-in">
+        <p class="kicker">The people</p>
+        <h2 class="rg-sec-h">{['portrait', 'group'].includes(d.kind) ? 'Who is in it' : 'Who it is about'}</h2>
+        <PeopleList people={people} />
+      </div>
+    </section>
+  )}
+
+  <nav class="rg-onward" aria-label="Where next">
+    <div class="rg-in">
+      {prev && <a href={`/scrapbook/${prev.id}`}><i>The one before</i><b>{prev.data.name}</b></a>}
+      {next && <a href={`/scrapbook/${next.id}`}><i>The one after</i><b>{next.data.name}</b></a>}
+      <a href={`/scrapbook#${sect.id}`}><i>Back to</i><b>{sect.label}</b></a>
+    </div>
+  </nav>
+</Base>

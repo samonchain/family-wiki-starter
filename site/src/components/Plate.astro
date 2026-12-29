@@ -1,0 +1,98 @@
+---
+// A person's photograph set as a printed plate, or the empty plate for someone with no photograph yet.
+// Tapping the plate opens every photograph of them in a viewer: one at a time, with arrows, a count and a strip
+// of thumbnails; each links to its scrapbook page. Without JavaScript the plate links to the scrapbook page.
+import { graph, thumb, small } from '../lib/graph';
+const { id, class: cls } = Astro.props;
+const g = await graph();
+const photos = g.photosOf(id);
+const item = photos[0];
+const slides = photos.map((m: any) => ({ id: m.id, src: thumb(m), name: m.data.name }));
+const label = photos.length > 1 ? `${photos.length} photographs` : '';
+const who = g.person[id]?.data.name;
+const many = slides.length > 1;
+// The viewer's icons are drawn, not typed, so they keep their size whatever font the button falls back to.
+const icon = { close: 'M6 6l12 12M18 6L6 18', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7' };
+---
+{item
+  ? <figure class:list={['rg-plate', cls]} data-plate>
+      <a href={`/scrapbook/${item.id}`} data-open aria-haspopup="dialog">
+        <div class="rg-plate-frame"><img src={thumb(item)} alt={item.data.name} /></div>
+      </a>
+      <figcaption>{item.data.name}{label && <> · <button type="button" class="rg-plate-more" data-open>{label}</button></>}</figcaption>
+      <dialog class="rg-viewer" aria-label={who ? `Photographs of ${who}` : 'Photographs'}>
+        <p class="rg-viewer-count" aria-live="polite" aria-atomic="true"></p>
+        <button type="button" class="rg-viewer-close" data-close>Close<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon.close} /></svg></button>
+        {many && <button type="button" class="rg-viewer-step" data-step="-1" aria-label="Previous photograph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon.prev} /></svg><span>Previous</span></button>}
+        <div class="rg-viewer-stage"><img class="rg-viewer-img" alt="" /></div>
+        {many && <button type="button" class="rg-viewer-step" data-step="1" aria-label="Next photograph"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon.next} /></svg></button>}
+        <p class="rg-viewer-cap"><span class="rg-viewer-name"></span><a class="rg-viewer-link" href="">About this photograph</a></p>
+        {many && <ol class="rg-viewer-strip" aria-label="All the photographs">
+          {photos.map((m: any, i: number) => <li><button type="button" data-go={i} aria-label={`Photograph ${i + 1}: ${m.data.name}`}><img src={small(m)} alt="" loading="lazy" /></button></li>)}
+        </ol>}
+        <script type="application/json" set:html={JSON.stringify(slides)} />
+      </dialog>
+    </figure>
+  : <figure class:list={['rg-plate', 'rg-plate--none', cls]}><div class="rg-plate-frame">No photograph yet</div></figure>}
+
+<script>
+  for (const plate of document.querySelectorAll<HTMLElement>('[data-plate]')) {
+    const dlg = plate.querySelector('dialog')!;
+    const slides = JSON.parse(dlg.querySelector('script')!.textContent!);
+    const img = dlg.querySelector<HTMLImageElement>('.rg-viewer-img')!;
+    const count = dlg.querySelector('.rg-viewer-count')!;
+    const name = dlg.querySelector('.rg-viewer-name')!;
+    const link = dlg.querySelector<HTMLAnchorElement>('.rg-viewer-link')!;
+    const thumbs = [...dlg.querySelectorAll<HTMLButtonElement>('[data-go]')];
+    let at = 0;
+    const stage = dlg.querySelector<HTMLElement>('.rg-viewer-stage')!;
+    const show = (i: number) => {
+      at = (i + slides.length) % slides.length;
+      const s = slides[at];
+      img.style.width = '';
+      img.alt = s.name;
+      img.src = s.src;
+      name.textContent = s.name;
+      link.href = `/scrapbook/${s.id}`;
+      count.textContent = slides.length > 1 ? `${at + 1} of ${slides.length}` : '';
+      thumbs.forEach((t, j) => t.setAttribute('aria-current', String(j === at)));
+      thumbs[at]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    };
+    // A small original is shown up to half as large again, as far as the screen allows, so it can be seen.
+    img.addEventListener('load', () => { img.style.width = `${Math.round(img.naturalWidth * 1.5)}px`; });
+    // Closing puts the keyboard back on whatever opened the viewer.
+    let opener: HTMLElement | null = null;
+    plate.querySelectorAll<HTMLElement>('[data-open]').forEach((el) => el.addEventListener('click', (e) => {
+      e.preventDefault();
+      opener = el;
+      dlg.showModal();
+      show(0);
+    }));
+    dlg.addEventListener('close', () => opener?.focus());
+    dlg.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      // Close: the button, or a tap on the dark space beside the photograph.
+      if (t === dlg || t === stage || t.closest('[data-close]')) return dlg.close();
+      const step = t.closest<HTMLElement>('[data-step]');
+      if (step) return show(at + Number(step.dataset.step));
+      const go = t.closest<HTMLElement>('[data-go]');
+      if (go) show(Number(go.dataset.go));
+    });
+    dlg.addEventListener('keydown', (e) => {
+      if (slides.length < 2) return;
+      if (e.key === 'ArrowLeft') show(at - 1);
+      if (e.key === 'ArrowRight') show(at + 1);
+      if (e.key === 'Home') show(0);
+      if (e.key === 'End') show(slides.length - 1);
+    });
+    // A swipe across the photograph steps through them on a phone.
+    let x0: number | null = null;
+    stage.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    stage.addEventListener('touchend', (e) => {
+      if (x0 === null || slides.length < 2) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 40) show(at + (dx < 0 ? 1 : -1));
+      x0 = null;
+    });
+  }
+</script>

@@ -1,0 +1,75 @@
+---
+// A source, or a page kept as it was found. The reading, with beside it what kind of evidence it is, how far a fact
+// resting on it alone can go and how much of it was read; then the images kept from it, and every page that rests on it.
+import Base from '../../layouts/Base.astro';
+import Glance from '../../components/Glance.astro';
+import PageHead from '../../components/PageHead.astro';
+import PeopleList from '../../components/PeopleList.astro';
+import Shots from '../../components/Shots.astro';
+import { bodyOf, captureTitle, graph, prettyDate } from '../../lib/graph';
+import { evidenceOf } from '../../lib/labels';
+export async function getStaticPaths() {
+  const g = await graph();
+  return [...g.sources, ...g.captures].map((e: any) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props;
+const g = await graph();
+const d = e.data as any;
+const isRaw = !d.name;
+const title = d.name ?? captureTitle(e);
+const kinds = evidenceOf(e);
+const people = g.citedBy(e.id, 'people').map((p: any) => ({ p })).sort((a: any, b: any) => (a.p.data.born?.date ?? '9').localeCompare(b.p.data.born?.date ?? '9'));
+const others = [['families', 'Family'], ['events', 'Event'], ['places', 'Place'], ['organizations', 'Firm or school'], ['topics', 'Research note']].flatMap(([route, one]) => g.citedBy(e.id, route).map((x: any) => ({ href: `/${route}/${x.id}`, name: x.data.name, one })));
+const pictures = [...new Set([...g.media.filter((x: any) => x.data.source === e.id), ...g.shownIn(e)])].sort((a: any, b: any) => (a.data.date ?? '9').localeCompare(b.data.date ?? '9'));
+// The kept pages a reading is of, and for a kept page the readings made of it.
+const raw = ([d.raw].flat().filter(Boolean) as string[]).map((id) => g.source[id]).filter(Boolean);
+const readings = isRaw ? g.sources.filter((s: any) => [s.data.raw].flat().includes(e.id)) : [];
+// A capture's heading may give the day bare, which YAML reads as a date and not as text.
+const day = (x: unknown) => (x instanceof Date ? x.toISOString() : String(x ?? '')).slice(0, 10);
+const accessed = day(d.accessed ?? d.accessed_at);
+const written = (x: string) => (/^\d{4}(-\d\d){0,2}$/.test(x) ? prettyDate(x) : x);
+const date = written(d.date instanceof Date ? day(d.date) : String(d.date ?? '')), read = written(accessed), link = /^https?:/.test(d.url ?? '') ? d.url : '';
+const cap = (t?: string) => (t ? t[0].toUpperCase() + t.slice(1) : '');
+---
+<Base title={title}>
+  <PageHead kicker={isRaw ? 'Kept as it was found' : d.kind ?? 'Source'} title={title} trail={[['Explore', '/explore'], ['The research', '/research'], ['Sources', '/sources']]} />
+
+  <section class="rg-sec rg-band">
+    <div class="rg-in rg-spread">
+      <article class:list={['rg-body', { 'rg-raw': isRaw }]} set:html={bodyOf(e)} />
+      <Glance rows={[
+        ['Evidence', kinds.map((k) => k.one)],
+        kinds.length === 1 && ['On its own, at most', kinds[0].most],
+        ['Date', date],
+        ['What it is', isRaw && cap(d.source_role)],
+        ['How much was read', cap(d.read)],
+        ['Weight', cap(d.credibility)],
+        ['Read on', read],
+        [readings.length === 1 ? 'The reading of it' : 'The readings of it', readings.map((s: any) => ({ text: s.data.name, href: `/sources/${s.id}` }))],
+        ['Kept as found', raw.map((s: any) => ({ text: captureTitle(s), href: `/sources/${s.id}` }))],
+        ['Where it is', link && { text: 'Open the original', href: link }],
+      ]} />
+    </div>
+  </section>
+
+  {pictures.length > 0 && (
+    <section class="rg-sec">
+      <div class="rg-in">
+        <p class="kicker">From the scrapbook</p>
+        <h2 class="rg-sec-h">Images kept from it</h2>
+        <Shots items={pictures} />
+      </div>
+    </section>
+  )}
+
+  {(people.length > 0 || others.length > 0) && (
+    <section class:list={['rg-sec', { 'rg-band': pictures.length > 0 }]}>
+      <div class="rg-in">
+        <p class="kicker">What rests on it</p>
+        <h2 class="rg-sec-h">Pages that cite this source</h2>
+        {people.length > 0 && <PeopleList people={people} />}
+        {others.length > 0 && <ul class="rg-chips">{others.map((x: any) => <li><a href={x.href}><small>{x.one}</small>{x.name}</a></li>)}</ul>}
+      </div>
+    </section>
+  )}
+</Base>

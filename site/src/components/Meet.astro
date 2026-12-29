@@ -1,0 +1,65 @@
+---
+// Where the two families meet: the couple's marriage as its event page tells it, beside a picture of the two. The
+// Families page shows it whole; the home page takes the same cut and sends the reader there for the rest.
+// Each of the two is shown by the portrait nearest the wedding day. A photograph of the two dated that day is the
+// wedding photograph; until the wiki holds one, the Families page says so and asks for it (`ask`).
+import { JOIN, KEEPER, mailto } from '../lib/family';
+import { bodyOf, fitName, prettyDate, small, thumb, year } from '../lib/graph';
+import { model } from '../lib/viz';
+// `more` is the link under the story: the wedding's own page, unless the page that shows this names another.
+const { kicker = 'Where they meet', ask = false, more = null } = Astro.props;
+const m = await model();
+const { g } = m;
+const [his, hers] = JOIN.map((id) => g.person[id]);
+const both = (x: any) => JOIN.every((id) => x.data.people?.includes(id) || x.data.participants?.includes(id));
+const wed = g.events.find((e: any) => e.data.kind === 'marriage' && both(e));
+const story = wed ? bodyOf(wed) : '';
+const couple = wed ? wed.data.name.replace(/^Marriage of /, '') : `${fitName(his, 99).replace(/ III$/, '')} and ${fitName(hers, 99)}`;
+const wy = Number(year(wed?.data.date)) || 0;
+const near = (id: string) => {
+  const ps = g.photosOf(id).filter((x: any) => x.data.kind === 'portrait' && thumb(x));
+  return ps.sort((a: any, b: any) => Math.abs(Number(year(a.data.date)) - wy) - Math.abs(Number(year(b.data.date)) - wy))[0] ?? null;
+};
+// Under each, the portrait's own caption: the name as it was then, and what the picture is.
+const pair = [his, hers].map((p: any) => {
+  const item = near(p.id), [who, ...what] = (item?.data.name ?? '').split(', ');
+  return { p, item, who: what.length ? who : fitName(p, 30), what: what.join(', ') };
+});
+const isPhoto = (x: any) => x.data.kind === 'portrait' || x.data.kind === 'group';
+const weddingPhoto = g.media.find((x: any) => both(x) && thumb(x) && isPhoto(x) && wed && x.data.date === wed.data.date);
+const mail = mailto(`For the family wiki: a photograph of ${couple}’s wedding`);
+---
+<div class="rg-meet">
+  <div class="rg-meet-text">
+    <p class="kicker">{kicker}</p>
+    <h2 class="rg-sec-h">{couple}</h2>
+    {wed && <p class="rg-meet-day">Married <b>{prettyDate(wed.data.date)}</b></p>}
+    {story && <div class="rg-meet-story" set:html={story} />}
+    {more ? <p class="rg-more"><a href={more.href}>{more.text}</a></p> : wed && <p class="rg-more"><a href={`/events/${wed.id}`}>The wedding, and how it is known</a></p>}
+  </div>
+  <div class="rg-meet-art">
+    {weddingPhoto ? (
+      <figure class="rg-meet-photo">
+        <a href={`/scrapbook/${weddingPhoto.id}`}><img src={thumb(weddingPhoto)} alt={weddingPhoto.data.name} loading="lazy" /></a>
+        <figcaption>{weddingPhoto.data.name}</figcaption>
+      </figure>
+    ) : (
+      <div class="rg-meet-pair">
+        {pair.map((x: any, i: number) => (
+          <>
+            {i > 0 && <span class="rg-meet-amp" aria-hidden="true">&amp;</span>}
+            <figure>
+              <a href={`/people/${x.p.id}`}>
+                {x.item ? <img src={small(x.item)} alt={x.item.data.name} loading="lazy" /> : <span class="mono" aria-hidden="true">{m.initials(x.p.data.name)}</span>}
+              </a>
+              <figcaption><a href={`/people/${x.p.id}`}><b>{x.who}</b></a>{x.what && <i>{x.what}</i>}</figcaption>
+            </figure>
+          </>
+        ))}
+      </div>
+    )}
+    {ask && !weddingPhoto && (
+      <p class="rg-meet-ask">The wiki has no photograph of the wedding yet. If you have one, <a href={mail} target="_blank" rel="noopener">email it to {KEEPER.name}</a> and {KEEPER.pronoun}’ll put it here.</p>
+    )}
+  </div>
+</div>

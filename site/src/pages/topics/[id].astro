@@ -1,0 +1,70 @@
+---
+// A research note: the question, where it stands, the reasoning, and the people it concerns. A very long one (the
+// list of open work) has its sections folded, with a box to search them.
+import Base from '../../layouts/Base.astro';
+import FindField from '../../components/FindField.astro';
+import Glance from '../../components/Glance.astro';
+import PageHead from '../../components/PageHead.astro';
+import PeopleList from '../../components/PeopleList.astro';
+import { bodyOf, graph } from '../../lib/graph';
+export async function getStaticPaths() {
+  const g = await graph();
+  return g.topics.map((e: any) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props;
+const g = await graph();
+const html = bodyOf(e);
+const people = g.named(e.data.people);
+const status = String(e.data.status ?? '').replace(/^(open|answered):\s*/, '');
+const open = String(e.data.status ?? '').startsWith('open:');
+// The text cut at its section headings: what comes before the first, then each heading with what is under it.
+const [before, ...parts] = html.split(/(?=<h2[\s>])/);
+const folds = html.length > 60000 ? parts.map((x) => {
+  const [, attrs, title, rest] = /^<h2([^>]*)>([\s\S]*?)<\/h2>([\s\S]*)$/.exec(x)!;
+  return { id: /id="([^"]+)"/.exec(attrs)?.[1], title: title.replace(/<[^>]+>/g, ''), rest, left: (rest.match(/type="checkbox"(?![^>]*checked)/g) ?? []).length };
+}) : [];
+// The people a note's text names, when its page does not list them.
+const concerned = people.length ? people : g.linked(e, 'people').map((id: string) => g.person[id]).filter(Boolean).map((p: any) => ({ p }));
+---
+<Base title={e.data.name}>
+  <PageHead kicker={open ? 'An open question' : 'Research note'} title={e.data.name} trail={[['Explore', '/explore'], ['The research', '/research'], ...(e.id === 'open-work' ? [['How to help', '/help'] as [string, string]] : [])]} />
+
+  <section class="rg-sec rg-band">
+    {folds.length > 0 ? (
+      <div class="rg-in" data-foldlist>
+        <div class="rg-body rg-measure" set:html={before} />
+        <FindField label="Search this page" placeholder="A name, a place, a word" />
+        <p class="rg-dir-count" data-count aria-live="polite" data-all={`${folds.length} sections`}>{folds.length} sections</p>
+        {folds.map((f) => (
+          <details class="rg-gen" id={f.id} data-group>
+            <summary><span>{f.title}</span><i data-n>{f.left > 0 ? `${f.left} to do` : ''}</i></summary>
+            <div class="rg-body rg-measure" set:html={f.rest} />
+          </details>
+        ))}
+        <p class="rg-dir-none" data-none hidden><i>Nothing matches. Try fewer letters, or another spelling.</i></p>
+      </div>
+    ) : (
+      <div class="rg-in rg-spread">
+        <article class="rg-body" set:html={html} />
+        <Glance rows={[
+          ['Where it stands', status && status[0].toUpperCase() + status.slice(1)],
+          ['Sources', g.linked(e, 'sources').map((id: string) => g.source[id]).filter((s: any) => s?.data.name).map((s: any) => ({ text: s.data.name, href: `/sources/${s.id}` }))],
+        ]} />
+      </div>
+    )}
+  </section>
+
+  {folds.length === 0 && concerned.length > 0 && (
+    <section class="rg-sec">
+      <div class="rg-in">
+        <p class="kicker">The people</p>
+        <h2 class="rg-sec-h">Who it concerns</h2>
+        <PeopleList people={concerned} />
+      </div>
+    </section>
+  )}
+</Base>
+
+<script>
+  import '../../lib/foldlist';
+</script>

@@ -1,0 +1,36 @@
+#!/bin/sh
+# Guards main on GitHub. Refuses a push to main that would delete it, drop
+# commits already on it (a force push), or carry pages that fail the check.
+# Pushes to other branches pass. Turn on once per clone:
+#   git config core.hooksPath .githooks
+# Git gives one line per ref on stdin: local-ref local-sha remote-ref remote-sha
+
+refuse() {
+  echo "pre-push: refused. $1" >&2
+  exit 1
+}
+
+while read -r _ new remote_ref old; do
+  [ "$remote_ref" = refs/heads/main ] || continue
+
+  case "$new" in *[!0]*) ;; *) refuse "This would delete main." ;; esac
+
+  # An old sha of all zeros means main does not exist there yet: nothing to lose.
+  case "$old" in
+    *[!0]*)
+      git cat-file -e "$old^{commit}" 2>/dev/null ||
+        refuse "GitHub's main has commits this copy has not seen. Run: git fetch origin, then git rebase origin/main"
+      git merge-base --is-ancestor "$old" "$new" ||
+        refuse "This would drop commits that are on main. Run: git fetch origin, then git rebase origin/main. Never force a push to main."
+      ;;
+  esac
+
+  # The check reads the files on disk, so they must be the ones being pushed.
+  [ "$(git rev-parse "$new^{commit}")" = "$(git rev-parse HEAD)" ] ||
+    refuse "Push main from the folder that has the commit checked out, so that it can be checked."
+  [ -z "$(git status --porcelain)" ] ||
+    refuse "There are uncommitted files here. Commit them or move them out first, so that what is checked is what is pushed."
+  python3 "$(git rev-parse --show-toplevel)/tools/check.py" >&2 ||
+    refuse "The check failed."
+done
+exit 0

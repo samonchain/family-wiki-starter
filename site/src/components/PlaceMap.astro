@@ -1,0 +1,46 @@
+---
+// A map of the places the wiki names, drawn at build time from each place page's coordinates. A dot's size is how
+// many births, deaths, burials and events point at the place. No map service is called and nothing leaves the site.
+import { sideClass, SIDES, TWO } from '../lib/family';
+import { drawMap, model } from '../lib/viz';
+const { region: asked, only, labels = 8, readout = true, plain = false, w = 640, h = 540, pad = 28 } = Astro.props as any;
+const m = await model();
+// `region` is one of the model's regions, by id; the first of them where none is asked for.
+const region = m.regions.find((r: any) => r.id === asked) ?? m.regions[0];
+const pool = only ? only.map((id: string) => m.g.place[id]).filter(Boolean) : m.g.places;
+const map = drawMap(pool, region, w, h, pad);
+const n = (id: string) => m.placeUse[id]?.n ?? 0;
+const pts = map.points.sort((a: any, b: any) => n(b.p.id) - n(a.p.id));
+const rad = (id: string) => 3.5 + Math.sqrt(n(id)) * 1.9;
+const short = (p: any) => p.data.name.split(',')[0];
+// Names for the busiest places only, and only where a name would not run into one already set down.
+const named: any[] = [], boxes: number[][] = pts.filter((pt: any) => n(pt.p.id) >= 8).map((pt: any) => { const r = rad(pt.p.id); return [pt.x - r, pt.y - r, pt.x + r, pt.y + r]; });
+for (const pt of pts) {
+  if (named.length >= labels) break;
+  // To the right of its dot; to the left where the right would run off the map.
+  const wd = short(pt.p).length * 12.5, gap = rad(pt.p.id) + 5;
+  pt.left = pt.x + gap + wd + 4 > w - 2;
+  const x0 = pt.left ? pt.x - gap - wd : pt.x + gap, box = [x0 - 2, pt.y - 18, x0 + wd + 4, pt.y + 10];
+  if (box[0] < 2 || boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+  boxes.push(box);
+  named.push(pt);
+}
+const detail = (id: string) => { const k = n(id); return k ? `${k} ${k === 1 ? 'birth, death or event' : 'births, deaths and events'} recorded here` : 'Named in a family’s story'; };
+---
+<figure class="rg-fig rg-map" data-viz={plain ? undefined : true}>
+  <svg viewBox={`0 0 ${w} ${h}`} role="group" aria-label={`Map of ${region.label}: ${pts.length} places`}>
+    <path class="land" d={map.land} />
+    {map.borders && <path class="border" d={map.borders} />}
+    {[...pts].reverse().map((pt: any) => (
+      plain
+        ? <circle class={`pt ${sideClass(m.placeSide(pt.p.id))}`} cx={pt.x.toFixed(1)} cy={pt.y.toFixed(1)} r={(rad(pt.p.id) * 0.8).toFixed(1)} />
+        : <a href={`/places/${pt.p.id}`} data-name={pt.p.data.name} data-detail={detail(pt.p.id)} data-go="Open this place">
+            <circle class="hit" cx={pt.x.toFixed(1)} cy={pt.y.toFixed(1)} r={Math.max(14, rad(pt.p.id) + 4)} />
+            <circle class={`pt ${sideClass(m.placeSide(pt.p.id))}`} cx={pt.x.toFixed(1)} cy={pt.y.toFixed(1)} r={rad(pt.p.id).toFixed(1)} />
+          </a>
+    ))}
+    {named.map((pt: any) => <text class="lb" text-anchor={pt.left ? 'end' : undefined} x={(pt.x + (pt.left ? -1 : 1) * (rad(pt.p.id) + 5)).toFixed(1)} y={(pt.y + 5).toFixed(1)}>{short(pt.p)}</text>)}
+  </svg>
+  {readout && <p class="rg-readout" aria-live="polite"><span>{pts.length} places in {region.label}. The larger the dot, the more of the family’s births, deaths and events happened there.</span></p>}
+  {readout && TWO && <p class="rg-key">{SIDES.map((s) => <span><i class={`dot ${sideClass(s.side)} core`}></i>{s.label}</span>)}<span><i class="dot both"></i>Both</span></p>}
+</figure>

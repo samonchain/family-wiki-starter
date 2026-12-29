@@ -1,0 +1,12 @@
+---
+// Shown for an address that leads nowhere: what to try, with a box to search.
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import SearchBox from '../components/SearchBox.astro';
+---
+<Base title="Page not found" contribute={false}>
+  <PageHead kicker="Page not found" title="There is nothing at this address" lede="The page may have been renamed, or the link cut short. Search for who or what you were after, or start from one of these.">
+    <SearchBox label="Search the whole site" />
+    <ul class="rg-chips"><li><a href="/">Home</a></li><li><a href="/families">Families</a></li><li><a href="/people">Everyone, A to Z</a></li><li><a href="/scrapbook">Scrapbook</a></li><li><a href="/places">Places</a></li></ul>
+  </PageHead>
+</Base>

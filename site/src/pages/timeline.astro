@@ -1,0 +1,75 @@
+---
+// The timeline. It opens with every family on one scale of years, each bar leading to that family's page, as the
+// way in; then every dated birth, death and event in order, a century to a fold. The folds start closed, so the
+// page is a screen or two until a century is opened, and every date is still on the page.
+import Base from '../layouts/Base.astro';
+import { plural } from '../lib/family';
+import PageHead from '../components/PageHead.astro';
+import FamilyYears from '../components/FamilyYears.astro';
+import { graph, prettyDate } from '../lib/graph';
+const g = await graph();
+const rows: any[] = [];
+for (const p of g.people) {
+  if (p.data.born?.date) rows.push({ date: p.data.born.date, kind: 'Born', href: `/people/${p.id}`, text: p.data.name, place: p.data.born.place, circa: p.data.born.circa });
+  if (p.data.died?.date) rows.push({ date: p.data.died.date, kind: 'Died', href: `/people/${p.id}`, text: p.data.name, place: p.data.died.place });
+}
+for (const e of g.events) rows.push({ date: e.data.date, kind: e.data.kind[0].toUpperCase() + e.data.kind.slice(1), href: `/events/${e.id}`, text: e.data.name, place: e.data.place });
+rows.sort((a, b) => a.date.localeCompare(b.date));
+const centuries = [...new Set(rows.map((r) => r.date.slice(0, 2)))];
+---
+<Base title="Timeline">
+  <PageHead kicker="Timeline" title="The family through the years" trail={[['Explore', '/explore']]} lede={`First each family on one scale of years, to see how far back it is known. Then every dated birth, death and event in the archive, in order: ${rows.length} of them${rows.length ? `, from ${rows[0].date.slice(0, 4)} on` : ''}.`} />
+
+  <section class="rg-sec rg-band" id="families">
+    <div class="rg-in">
+      <p class="kicker">By family</p>
+      <h2 class="rg-sec-h">How far back each family is known</h2>
+      <p class="rg-sec-sub">A bar for each family, from the earliest date on its pages to the latest, or to the present where someone in it is living. Choose one to open that family, with its own story, tree and moments.</p>
+      <FamilyYears />
+    </div>
+  </section>
+
+  <section class="rg-sec" id="all">
+    <div class="rg-in">
+      <p class="kicker">Year by year</p>
+      <h2 class="rg-sec-h">Every date, in order</h2>
+      <p class="rg-sec-sub">A century at a time; tap one to open it. Dates are only as exact as the evidence.</p>
+      <p class="rg-datelist-all" hidden><button type="button" data-open-all aria-pressed="false">Open every century</button></p>
+      {centuries.map((c) => {
+        const inC = rows.filter((r) => r.date.startsWith(c));
+        return (
+          <details class="rg-gen" id={`c${c}`}>
+            <summary><span>{c}00s</span><i>{inC.length} {plural(inC.length, 'date')}</i></summary>
+            <ol class="rg-datelist">
+              {inC.map((r) => (
+                <li>
+                  <b>{r.circa ? 'c. ' : ''}{prettyDate(r.date)}</b>
+                  <i>{r.kind}</i>
+                  <span><a href={r.href}>{r.text}</a>{r.place && g.place[r.place] && <span class="muted"> · <a href={`/places/${r.place}`}>{g.place[r.place].data.name}</a></span>}</span>
+                </li>
+              ))}
+            </ol>
+          </details>
+        );
+      })}
+    </div>
+  </section>
+</Base>
+
+<script>
+  // One button opens or closes every century; a link to a century (#c18) opens it.
+  const folds = [...document.querySelectorAll<HTMLDetailsElement>('details.rg-gen')];
+  const all = document.querySelector<HTMLButtonElement>('[data-open-all]');
+  if (all) {
+    all.parentElement!.hidden = false;
+    all.addEventListener('click', () => {
+      const open = all.getAttribute('aria-pressed') !== 'true';
+      folds.forEach((d) => (d.open = open));
+      all.setAttribute('aria-pressed', String(open));
+      all.textContent = open ? 'Close every century' : 'Open every century';
+    });
+  }
+  const toHash = () => { const d = document.getElementById(location.hash.slice(1)); if (d instanceof HTMLDetailsElement) d.open = true; };
+  addEventListener('hashchange', toHash);
+  toHash();
+</script>

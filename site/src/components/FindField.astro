@@ -1,0 +1,9 @@
+---
+// A box to type in that narrows the list it stands over: square, with a glass in it. The same one on every page.
+const { label, placeholder, ...rest } = Astro.props as any;
+---
+<label class="rg-find">
+  <span class="rg-vh">{label}</span>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></svg>
+  <input type="search" data-q placeholder={placeholder ?? label} autocomplete="off" {...rest} />
+</label>

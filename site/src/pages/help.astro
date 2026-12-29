@@ -1,0 +1,161 @@
+---
+// How to help: what anyone in the family can do for the wiki, most general first. The kinds of thing to send, each
+// with the number that shows how much is missing; then, for the generations within living memory, who has no
+// photograph and whose birthday is not known to the day; then the questions, the requests by post and the relatives
+// to ask, which are the family's sections of Open work, shown with only what is still open; then an index of the
+// rest of Open work, by family. This page is the way into Open work: the call to contribute at the foot of every
+// page leads here, and so does the research page.
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { KEEPER, mailto, plural, SIDES } from '../lib/family';
+import { bodyOf, fitName, year } from '../lib/graph';
+import { model } from '../lib/viz';
+const m = await model();
+const { g, totals } = m;
+const mail = (subject: string) => mailto(`For the family wiki: ${subject}`);
+
+// The numbers. A marriage is counted once for the couple, and is undated when no event page gives it a day.
+const noPhoto = g.people.filter((p: any) => !m.face(p.id));
+const born = (p: any) => p.data.born?.date ?? '';
+const noDay = g.people.filter((p: any) => born(p).length < 10);
+const couples = new Set<string>();
+g.people.forEach((p: any) => g.spousesOf(p.id).forEach((s: any) => couples.add([p.id, s.id].sort().join('+'))));
+const wed = new Set(g.events.filter((e: any) => e.data.kind === 'marriage' && (e.data.date ?? '').length === 10).map((e: any) => [...(e.data.participants ?? [])].sort().join('+')));
+const noWedding = [...couples].filter((c) => !wed.has(c)).length;
+const placePics = g.media.filter((x: any) => x.data.kind === 'place').length;
+const ways = [
+  { h: 'Photographs', n: `${noPhoto.length} of ${totals.people} people have no photograph`, p: 'Portraits, weddings, a family at a table or on a porch. Say who is in it and about when. A phone picture of a print is enough; photograph the back too if anything is written there.' },
+  { h: 'Pictures of places', n: `${placePics} pictures for ${totals.places} places`, p: 'The houses the family lived in, the churches, schools, mills, shops and summer places. An old snapshot or one you take today.' },
+  { h: 'Scrapbooks and papers', n: 'Whatever is in a drawer or an attic', p: 'Albums, newspaper clippings, wedding invitations, funeral cards, letters, diaries, a family Bible, school reports, certificates.' },
+  { h: 'Birthdays', n: `${noDay.length} ${plural(noDay.length, 'birthday is', 'birthdays are')} not known to the day`, p: 'A birthday you know by heart, or one written in a calendar, a baby book or a Bible.' },
+  { h: 'Weddings and deaths', n: `${noWedding} ${plural(noWedding, 'marriage has', 'marriages have')} no wedding day`, p: 'The day and the place of a wedding, who stood up at it; the day and place of a death, and where someone is buried.' },
+  { h: 'Where people lived', n: 'Old addresses, years and why they moved', p: 'The street and the town, roughly when, and what took the family there: a job, a school, a marriage.' },
+  { h: 'Stories', n: 'What no record holds', p: `What your parents and grandparents were like, what they said, what they did for work, what happened to them. Write it as you would tell it, or tell it to ${KEEPER.name} on a call.` },
+];
+
+// The generations within living memory: anyone living, and anyone born since 1900. For each, who has no
+// photograph and whose birthday is not known to the day.
+const recent = (p: any) => p.data.living || Number(year(born(p)) || 0) >= 1900;
+const gens = [...new Set(g.people.filter(recent).map((p: any) => p.data.generation))].sort((a: any, b: any) => a - b)
+  .map((n: any) => {
+    const of = g.people.filter((p: any) => p.data.generation === n && recent(p)).sort((a: any, b: any) => a.data.name.localeCompare(b.data.name));
+    return { n, label: g.generationLabel(n), total: of.length, photo: of.filter((p: any) => !m.face(p.id)), day: of.filter((p: any) => born(p).length < 10) };
+  }).filter((x) => x.photo.length + x.day.length > 0);
+
+// A section of Open work, as the site renders it: its opening words, and what is still open under each of its
+// headings. What has been answered stays on the Open work page. An item may be written tight or as a paragraph.
+const openWork = g.topics.find((t: any) => t.id === 'open-work');
+const parts = openWork ? bodyOf(openWork).split(/(?=<h2[\s>])/) : [];
+const strip = (t: string) => t.replace(/<[^>]+>/g, '').trim();
+function section(title: string) {
+  const part = parts.find((x) => strip(/^<h2[^>]*>([\s\S]*?)<\/h2>/.exec(x)?.[1] ?? '') === title) ?? '';
+  const groups: { title: string; items: string[] }[] = [];
+  for (const b of part.matchAll(/<p><strong>([\s\S]*?)<\/strong><\/p>|<li class="task-list-item">\s*(?:<p>)?<input type="checkbox"( checked)? disabled>\s*([\s\S]*?)(?:<\/p>\s*)?<\/li>/g)) {
+    if (b[1]) groups.push({ title: strip(b[1]), items: [] });
+    else if (!b[2]) (groups.at(-1) ?? groups[groups.push({ title: '', items: [] }) - 1]).items.push(b[3]);
+  }
+  return groups.filter((x) => x.items.length > 0);
+}
+const questions = section('Questions for the family');
+const byPost = section('Records to request by post').flatMap((x) => x.items);
+const relatives = section('Relatives to get in touch with').flatMap((x) => x.items);
+const byHand = section('Pages to open or save by hand').flatMap((x) => x.items);
+// A question listed under two people is counted once.
+const nQuestions = new Set(questions.flatMap((x) => x.items)).size;
+// Every other section of Open work, for the index that closes the page: the research by family line under its
+// side, then the rest, each with how much is still open in it.
+const shown = ['How anyone in the family can help', 'Questions for the family', 'Records to request by post', 'Relatives to get in touch with', 'Pages to open or save by hand'];
+const others = parts.map((x) => {
+  const [, attrs, title, rest] = /^<h2([^>]*)>([\s\S]*?)<\/h2>([\s\S]*)$/.exec(x) ?? [];
+  return { id: /id="([^"]+)"/.exec(attrs ?? '')?.[1], title: strip(title ?? ''), left: ((rest ?? '').match(/type="checkbox"(?![^>]*checked)/g) ?? []).length };
+}).filter((x) => x.title && !shown.includes(x.title) && x.left > 0);
+const sideOf = (t: string) => (SIDES.find((s) => t.startsWith(`${s.label} side: `))?.label ?? '');
+const lists = [...SIDES.map((s) => [`${s.label} side`, others.filter((x) => sideOf(x.title) === s.label)]), ['Across the whole family', others.filter((x) => !sideOf(x.title))]] as [string, typeof others][];
+const cap = (t: string) => t.slice(sideOf(t) ? `${sideOf(t)} side: `.length : 0).replace(/^[a-z]/, (c) => c.toUpperCase());
+const research = g.topics.filter((t: any) => String(t.data.status ?? '').startsWith('open')).length;
+const jump = [['send', 'What to send'], ['generations', 'By generation'], questions.length && ['questions', 'Questions'], byPost.length + relatives.length + byHand.length && ['errands', 'By post and by hand'], ['research', 'The research']].filter(Boolean) as string[][];
+---
+<Base title="How to help" contribute={false}>
+  <PageHead kicker="How to help" title="You know things no record does" trail={[['Explore', '/explore'], ['The research', '/research']]}
+    lede={`The wiki is built from records, and records leave out most of a life. What is in your albums, your drawers and your memory is what it lacks most. Send anything to ${KEEPER.name} (${KEEPER.email}), however small, and ${KEEPER.adds} it to the wiki with your name as its source.`}
+    stats={[['No photograph yet', noPhoto.length], ['Birthdays not known to the day', noDay.length], nQuestions && ['Questions for the family', nQuestions]]}>
+    <p class="rg-give-do"><a class="rg-btn" href={mail('something to add')} target="_blank" rel="noopener">Email {KEEPER.name}</a></p>
+  </PageHead>
+  <nav class="rg-jump" aria-label="On this page"><div class="rg-in">{jump.map(([id, text]) => <a href={`#${id}`}>{text}</a>)}</div></nav>
+
+  <section class="rg-sec" id="send">
+    <div class="rg-in">
+      <p class="kicker">What to send</p>
+      <h2 class="rg-sec-h">Seven things anyone can add</h2>
+      <p class="rg-sec-sub">None of it needs any research. If you are not sure it is wanted, it is.</p>
+      <ul class="rg-ways-help">
+        {ways.map((w) => <li><h3>{w.h}</h3><p class="rg-ways-n">{w.n}</p><p>{w.p}</p></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="rg-sec rg-band" id="generations">
+    <div class="rg-in">
+      <p class="kicker">By generation</p>
+      <h2 class="rg-sec-h">The people you knew</h2>
+      <p class="rg-sec-sub">Everyone living, and everyone born since 1900. Start with your own generation, then your parents’ and your grandparents’: choose a name to see what their page holds, and send what it lacks.</p>
+      {gens.map((x) => (
+        <details class="rg-gen rg-gen--stack">
+          <summary><b>{x.label || `Generation ${x.n}`}</b><i>{x.photo.length} without a photograph · {x.day.length} without a full birthday</i></summary>
+          {x.photo.length > 0 && <>
+            <h3 class="rg-mh">No photograph yet</h3>
+            <ul class="rg-chips">{x.photo.map((p: any) => <li><a href={`/people/${p.id}`}>{fitName(p, 30)}</a></li>)}</ul>
+          </>}
+          {x.day.length > 0 && <>
+            <h3 class="rg-mh">Birthday not known to the day</h3>
+            <ul class="rg-chips">{x.day.map((p: any) => <li><a href={`/people/${p.id}`}>{fitName(p, 30)}{born(p) && <i>{year(born(p))}</i>}</a></li>)}</ul>
+          </>}
+        </details>
+      ))}
+    </div>
+  </section>
+
+  {questions.length > 0 && (
+    <section class="rg-sec" id="questions">
+      <div class="rg-in">
+        <p class="kicker">Questions for the family</p>
+        <h2 class="rg-sec-h">{nQuestions} things someone in the family may know</h2>
+        <p class="rg-sec-sub">Each is listed under the person likeliest to know. Open your own name; anyone who knows an answer may send it.</p>
+        {questions.map((x) => (
+          <details class="rg-gen rg-gen--stack">
+            <summary><b>{x.title.replace(/^For /, 'Questions for ')}</b><i>{x.items.length} to answer</i></summary>
+            <ul class="rg-asks">{x.items.map((t) => <li set:html={t} />)}</ul>
+          </details>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {byPost.length + relatives.length + byHand.length > 0 && (
+    <section class="rg-sec rg-band" id="errands">
+      <div class="rg-in">
+        <p class="kicker">By post and by hand</p>
+        <h2 class="rg-sec-h">Errands anyone in the family can run</h2>
+        <p class="rg-sec-sub">A letter to an archive, a note to a cousin, a page that opens only for a person. The letters are drafted; ask {KEEPER.name} for one and it comes ready to sign.</p>
+        {byPost.length > 0 && <><h3 class="rg-mh">Records to request by post</h3><ul class="rg-asks">{byPost.map((t) => <li set:html={t} />)}</ul></>}
+        {relatives.length > 0 && <><h3 class="rg-mh">Relatives to get in touch with</h3><ul class="rg-asks">{relatives.map((t) => <li set:html={t} />)}</ul></>}
+        {byHand.length > 0 && <><h3 class="rg-mh">Pages to open or save by hand</h3><ul class="rg-asks">{byHand.map((t) => <li set:html={t} />)}</ul></>}
+      </div>
+    </section>
+  )}
+
+  <section class="rg-sec" id="research">
+    <div class="rg-in">
+      <p class="kicker">The research</p>
+      <h2 class="rg-sec-h">Everything else still to do</h2>
+      <p class="rg-sec-sub">The rest of the work is in archives: records still to read, by family. Each line opens that part of the working list, with what has been tried.</p>
+      <p class="rg-more"><a href="/research#open">The {research} questions the research cannot answer yet</a></p>
+      {lists.filter(([, xs]) => xs.length > 0).map(([label, xs]) => (
+        <details class="rg-gen rg-gen--stack">
+          <summary><b>{label}</b><i>{xs.reduce((n, x) => n + x.left, 0)} to do, in {xs.length} {plural(xs.length, 'part')}</i></summary>
+          <ul class="rg-lines">{xs.map((x) => <li><a href={`/topics/${openWork!.id}#${x.id}`}><b>{cap(x.title)}</b><i>{x.left} to do</i></a></li>)}</ul>
+        </details>
+      ))}
+    </div>
+  </section>
+</Base>

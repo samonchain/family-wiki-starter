@@ -1,0 +1,200 @@
+---
+// The home page. It opens on a wall of the family's portraits with a card over it that says what the site is
+// (the card comes first in the page, so a screen reader or the Tab key meets it before sixty portraits),
+// then short sections, each with a picture: the two families as the two front doors, where the two meet (the cut
+// the Families page shows whole), every family as a bubble, a few lives to start with, the other ways in, and what
+// was lately added. The call to add to it closes the page, as it does every page.
+import Base from '../layouts/Base.astro';
+import Bubbles from '../components/Bubbles.astro';
+import Meet from '../components/Meet.astro';
+import PlaceMap from '../components/PlaceMap.astro';
+import SearchBox from '../components/SearchBox.astro';
+import Name from '../components/Name.astro';
+import { JOIN, NAMES, PLACES_LINE, plural, sideClass, SIDES, TITLE, TWO } from '../lib/family';
+import { fitName, lifespan, prettyDate, small, thumb, year } from '../lib/graph';
+import { latelyAdded, model } from '../lib/viz';
+const m = await model();
+const { g, totals } = m;
+const famHref = (id: string) => `/families/${id}`;
+
+// Fifty tiles fill the wall at its largest, ten across and five down, and each person is on it once. With fewer
+// people than tiles, the gaps are put where the card covers them whole (the middle four columns of the second,
+// third and fourth rows, the two in the centre first) and filled with the wall's last photographs, which the
+// narrower layouts do not reach: so no face is seen twice on one screen.
+const TILES = 50, COVERED = [24, 25, 14, 15, 34, 35, 23, 26, 13, 16, 33, 36];
+// A wiki with few portraits yet fills out its wall with the initials of those who have none; under eight, no wall.
+const enough = m.wall.length >= 20 ? m.wall : [...m.wall, ...g.people.filter((p: any) => !p.data.living && !m.wall.some((f: any) => f.id === p.id)).slice(0, TILES).map((p: any) => ({ id: p.id, p }))];
+const gaps = COVERED.slice(0, Math.max(0, TILES - enough.length));
+const open = Array.from({ length: TILES }, (_, i) => i).filter((i) => !gaps.includes(i));
+const wall: any[] = [];
+if (enough.length >= 8) open.forEach((at, i) => { wall[at] = enough[i % enough.length]; });
+if (enough.length >= 8) gaps.forEach((at, i) => { wall[at] = wall[open[open.length - 1 - (i % open.length)]]; });
+// A phone shows twelve of the tiles and a tablet thirty. Where a tile is not shown, the browser is handed a blank
+// in its place, so a phone fetches twelve portraits and not fifty.
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const unseen = (i: number) => (i >= 30 ? '(max-width: 1099px)' : i >= 12 ? '(max-width: 719px)' : null);
+
+const lede = totals.people === 0 ? 'Nobody has a page here yet.' : `${totals.people} ${plural(totals.people, 'person', 'people')} across ${totals.generations} ${plural(totals.generations, 'generation')}${totals.dated ? `, from ${totals.from} to today` : ''}: who they were, where they lived, what they looked like, and what ${totals.sources} ${plural(totals.sources, 'source says', 'sources say')} about them. An archive kept by the family. Explore it, and add what you know!`;
+const doors = SIDES.map((s) => {
+  const faces = m.allFaces.filter((f: any) => f.p.data.side === s.side).sort((a: any, b: any) => g.mediaOf(b.id).length - g.mediaOf(a.id).length).slice(0, 4);
+  return { ...s, x: m.family[s.id], total: m.sideTotal(s.side), lines: m.linesOf(s.side).length, from: m.sideFrom(s.side), faces };
+});
+
+// Four lives to start with: on each side, the two people with a photograph and the most in the scrapbook.
+const firstSentences = (t: string, max = 190) => { let out = ''; for (const s of t.split(/(?<=[a-z]{3}\.)\s+(?=[A-Z])/)) { if (out && (out + ' ' + s).length > max) break; out = out ? `${out} ${s}` : s; } return out; };
+// Where a side has fewer than two photographs, others whose life has been written up make up the number.
+const told = (p: any, side: string) => p.data.side === side && !p.data.living && p.data.summary;
+const stories = SIDES.flatMap((s) => {
+  const seen = m.allFaces.filter((f: any) => told(f.p, s.side)).sort((a: any, b: any) => g.mediaOf(b.id).length - g.mediaOf(a.id).length);
+  return [...seen, ...g.people.filter((p: any) => told(p, s.side) && !seen.some((f: any) => f.id === p.id)).map((p: any) => ({ id: p.id, p }))].slice(0, 2);
+});
+const married = totals.families - SIDES.length;
+
+const [his, hers] = JOIN.map((id) => g.person[id]);
+
+// Births by half-century from the century the family is first known in, for the small drawing on the timeline's card.
+const since = Math.floor(totals.from / 100) * 100;
+const bins = Array.from({ length: Math.ceil((new Date().getFullYear() + 1 - since) / 50) }, (_, i) => g.people.filter((p: any) => p.data.born?.date && Math.floor((Number(year(p.data.born.date)) - since) / 50) === i).length);
+const groups = g.media.filter((x: any) => x.data.kind === 'group' && thumb(x) && x.data.people.every((id: string) => !g.person[id]?.data.living)).slice(0, 4);
+// What the archive has lately learned, from its own log. Left out where the build has too little history to show.
+const lately = latelyAdded(4);
+---
+<Base>
+  <section class="rg-wall">
+    <div class="rg-wall-in">
+      <div class="rg-wall-card">
+        <p class="kicker">A private family wiki</p>
+        <h1><Name text={TITLE} /></h1>
+        {married > 0 && <p class="rg-wall-line">{TWO ? 'Two names' : 'One name'}, and the {married} {plural(married, 'family', 'families')} who married into {TWO ? 'them' : 'it'}.</p>}
+        <p class="rg-wall-lede">{lede}</p>
+        <div class="rg-cta">
+          {SIDES.map((s) => <a class="rg-btn" href={famHref(s.id)}>Meet the {s.label} family</a>)}
+        </div>
+        <SearchBox />
+      </div>
+      {wall.length > 0 && <div class="rg-wall-faces" aria-hidden="true">
+        {wall.map((f: any, i: number) => (
+          <a href={`/people/${f.id}`} title={f.p.data.name} tabindex="-1">
+            {f.small ? <picture>
+              {unseen(i) && <source media={unseen(i)} srcset={BLANK} />}
+              <img src={f.small} alt="" loading={i < 8 ? 'eager' : 'lazy'} decoding="async" />
+            </picture> : <span class="mono">{m.initials(f.p.data.name)}</span>}
+          </a>
+        ))}
+      </div>}
+    </div>
+  </section>
+
+  <section class="rg-sec">
+    <div class="rg-in rg-three">
+      <div>
+        <h2>Everyone, in one place</h2>
+        <p>Every member of the family the archive knows of has a page of their own: a short life, the dates and places, their parents, marriages and children, and every photograph found of them.</p>
+      </div>
+      <div>
+        <h2>Every fact with its source</h2>
+        <p>{totals.sources} {plural(totals.sources, 'source has', 'sources have')} been read so far: registers, censuses, newspapers, gravestones, and what the family remembers. Each fact says where it comes from and how sure it is.</p>
+      </div>
+      <div>
+        <h2>Made together</h2>
+        <p>It grows as the family adds to it. A date remembered, a story told at the table, a photograph from a drawer: each one fills a gap that no record can.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="rg-sec rg-band">
+    <div class="rg-in">
+      <p class="kicker">Start here</p>
+      <h2 class="rg-sec-h">{!TWO ? 'The family' : his ? 'Two families, joined' : 'Two families'}</h2>
+      <p class="rg-sec-sub">{his && `The ${NAMES} families join in ${fitName(his, 99).replace(/ III$/, '')} and ${fitName(hers, 99)}. `}{TWO ? 'Each has a page that tells its' : 'Its page tells the'} story from the first of the name to now.</p>
+      <div class="rg-doors">
+        {doors.map((d) => (
+          <article class={`rg-door ${sideClass(d.side)}`}>
+            <div class="rg-door-faces">{d.faces.map((f: any) => <img src={f.small} alt={f.p.data.name} loading="lazy" />)}</div>
+            <h3><a href={famHref(d.id)}>{d.x.f.data.name}</a></h3>
+            <p class="rg-door-stats"><b>{d.total}</b> {plural(d.total, 'person', 'people')}{d.lines > 0 && <> · <b>{d.lines}</b> {plural(d.lines, 'family', 'families')} married in</>}{d.from && <> · since <b>{d.from}</b></>}</p>
+            <p>{d.x.f.data.summary}</p>
+            <a class="rg-btn" href={famHref(d.id)}>Read the {d.label} story</a>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {his && <section class="rg-sec">
+    <div class="rg-in">
+      <Meet kicker="Where the two families meet" more={{ href: '/families#meet', text: 'The family they made' }} />
+    </div>
+  </section>}
+
+  {married > 0 && <section class="rg-sec rg-band">
+    <div class="rg-in">
+      <p class="kicker">The whole family at a glance</p>
+      <h2 class="rg-sec-h">{totals.families} families make up the {TWO ? 'two' : 'one'}</h2>
+      <p class="rg-sec-sub">Every marriage brought another family in. Each circle is one of them, drawn to the number of its people who have a page.</p>
+      <Bubbles />
+      <p class="rg-more"><a href="/families">All {totals.families} families, with their stories</a></p>
+    </div>
+  </section>}
+
+  {stories.length > 0 && <section class="rg-sec">
+    <div class="rg-in">
+      <p class="kicker">Lives worth reading</p>
+      <h2 class="rg-sec-h">Start with a story</h2>
+      <div class="rg-stories">
+        {stories.map((f: any) => (
+          <article class="rg-story">
+            <a href={`/people/${f.id}`}>{f.small ? <img src={f.small} alt="" loading="lazy" /> : <span class="mono" aria-hidden="true">{m.initials(f.p.data.name)}</span>}</a>
+            <div>
+              <h3><a href={`/people/${f.id}`}>{fitName(f.p, 34)}</a></h3>
+              <p class="rg-story-dates">{lifespan(f.p)}</p>
+              <p>{firstSentences(f.p.data.summary)}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>}
+
+  <section class="rg-sec rg-band">
+    <div class="rg-in">
+      <p class="kicker">Other ways in</p>
+      <h2 class="rg-sec-h">Explore by place, by year or by photograph</h2>
+      <div class="rg-ways">
+        <article class="rg-way">
+          <div class="rg-way-art">{m.regions.length > 0 && <PlaceMap readout={false} labels={0} plain w={360} h={230} />}</div>
+          <h3><a href="/places">Where they lived</a></h3>
+          <p>{totals.places} places{PLACES_LINE && `, ${PLACES_LINE}`}.</p>
+        </article>
+        <article class="rg-way">
+          <div class="rg-way-art rg-way-bars" aria-hidden="true">{bins.map((n) => <i style={`height:${Math.max(3, (n / Math.max(1, ...bins)) * 100)}%`}></i>)}</div>
+          <h3><a href="/timeline">Through the years</a></h3>
+          <p>Every dated birth, death and event in order{totals.dated && `, from ${totals.from} on`}.</p>
+        </article>
+        <article class="rg-way">
+          <div class="rg-way-art rg-way-thumbs">{groups.map((x: any) => <img src={small(x)} alt="" loading="lazy" />)}</div>
+          <h3><a href="/scrapbook">The scrapbook</a></h3>
+          <p>{totals.photographs} photographs and {totals.media - totals.photographs} clippings, records and printed pages.</p>
+        </article>
+        <article class="rg-way">
+          <div class="rg-way-art rg-way-num" aria-hidden="true">{totals.people}</div>
+          <h3><a href="/people">Everyone, A to Z</a></h3>
+          <p>The whole list, by surname or by generation. Or search by name, place or year.</p>
+        </article>
+      </div>
+      <p class="rg-more"><a href="/explore">Explore the whole family</a></p>
+    </div>
+  </section>
+
+  {lately.length >= 3 && (
+    <section class="rg-sec">
+      <div class="rg-in">
+        <p class="kicker">Lately added</p>
+        <h2 class="rg-sec-h">What the archive has just learned</h2>
+        <ul class="rg-lately">
+          {lately.map((l) => <li><time>{prettyDate(l.date)}</time><span>{l.text}</span></li>)}
+        </ul>
+      </div>
+    </section>
+  )}
+</Base>

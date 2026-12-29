@@ -1,0 +1,179 @@
+---
+// The search panel, opened from the masthead's search button or a page's search box, or with "/" or Ctrl-K (⌘K) from a keyboard. On a
+// phone it fills the screen, like the menu; from 720px it is a panel near the top of the page. Results come
+// as you type, grouped as people, families, places and the rest, the best-matching group first. Arrow keys move
+// through them and Enter opens one. Going back from a result reopens the panel with the same search.
+// Without the script there is no button and no panel; the People, Families and Places pages list everything.
+import { graph } from '../lib/graph';
+const g = await graph();
+const examples = g.examples;
+---
+<dialog class="rg-search" aria-label="Search the archive">
+  <form class="rg-search-bar" role="search" action="#">
+    <svg class="rg-search-glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+    <input
+      type="search" name="q" aria-label="Search names, places, years" placeholder="Names, places, years"
+      autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
+      aria-describedby="rg-search-status"
+    />
+    <button class="rg-search-close" type="button">Close</button>
+  </form>
+  <div class="rg-search-body">
+    <p id="rg-search-status" class="rg-search-status" role="status" aria-live="polite"></p>
+    <div class="rg-search-results"></div>
+    <div class="rg-search-start">
+      <p>Find anyone in the family, a family, a place, a year, or a word from anyone’s story. Part of a name is enough.</p>
+      <p class="rg-search-try"><span>Try</span> {examples.map((x) => <button type="button" data-q={x}>{x}</button>)}</p>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { KINDS, grouped, mark, prepare, search } from '../lib/search';
+
+  const dialog = document.querySelector<HTMLDialogElement>('dialog.rg-search')!;
+  const form = dialog.querySelector('form')!;
+  const input = dialog.querySelector('input')!;
+  const results = dialog.querySelector<HTMLElement>('.rg-search-results')!;
+  const status = dialog.querySelector<HTMLElement>('.rg-search-status')!;
+  const start = dialog.querySelector<HTMLElement>('.rg-search-start')!;
+  const body = dialog.querySelector<HTMLElement>('.rg-search-body')!;
+  // Every button that opens the panel: the masthead's, and the search boxes on the Home and People pages.
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-search-open]');
+
+  let index: ReturnType<typeof prepare> | null = null;
+  let loading: Promise<void> | null = null;
+  const load = () =>
+    (loading ??= fetch('/search.json')
+      .then((r) => r.json())
+      .then((rows) => { index = prepare(rows); })
+      .catch(() => { loading = null; status.textContent = 'The search could not be loaded. Check the connection and try again.'; }));
+
+  // Groups shown in full once asked for, until the search changes.
+  let opened = new Set<string>();
+  let lastQuery = '';
+
+  function render() {
+    const q = input.value.trim();
+    if (q !== lastQuery) { opened = new Set(); lastQuery = q; }
+    start.hidden = !!q;
+    if (!q) { results.replaceChildren(); status.textContent = ''; return; }
+    if (!index) { status.textContent = 'Searching…'; load().then(render); return; }
+    const hits = search(index, q);
+    if (!hits.length) {
+      results.replaceChildren();
+      status.innerHTML = `Nothing found for “${mark(q, [])}”. Check the spelling, or try part of a name.`;
+      return;
+    }
+    status.textContent = hits.length === 1 ? 'One page found' : `${hits.length} pages found`;
+    const groups = grouped(hits);
+    const many = groups.length > 1;
+    let html = '';
+    for (const [kind, list] of groups) {
+      const [heading] = KINDS[kind] ?? [kind];
+      const limit = !many || opened.has(kind) ? 60 : 5;
+      html += `<section class="rg-search-group"><h2 id="rg-sg-${kind}">${heading} <span>${list.length}</span></h2><ul aria-labelledby="rg-sg-${kind}">`;
+      for (const h of list.slice(0, limit)) {
+        const sub = [h.viaAlias && `also ${h.viaAlias}`, h.row.s].filter(Boolean).join(' · ');
+        html += `<li><a class="rg-hit" href="${h.row.u}"><span class="rg-hit-name">${mark(h.row.n, h.tokens)}</span>`;
+        if (sub) html += `<span class="rg-hit-sub">${mark(sub, h.viaAlias ? h.tokens : [])}</span>`;
+        if (h.row.r) html += `<span class="rg-hit-sub">${mark(h.row.r, [])}</span>`;
+        if (h.snippet) html += `<span class="rg-hit-snip">${mark(h.snippet, h.tokens)}</span>`;
+        html += `</a></li>`;
+      }
+      html += `</ul>`;
+      if (list.length > limit) html += `<button class="rg-search-more" type="button" data-kind="${kind}">Show all ${list.length} ${heading.toLowerCase()}</button>`;
+      else if (limit === 60 && list.length > 60) html += `<p class="rg-search-note">The first 60 of ${list.length} ${heading.toLowerCase()}. Add a word to narrow the search.</p>`;
+      html += `</section>`;
+    }
+    results.innerHTML = html;
+    results.querySelector('.rg-hit')?.classList.add('is-first');
+  }
+
+  // Opening and closing. While the panel is open the page behind does not scroll.
+  function open(q?: string) {
+    if (q !== undefined) input.value = q;
+    if (!dialog.open) dialog.showModal();
+    document.documentElement.classList.add('search-open');
+    for (const b of buttons) b.setAttribute('aria-expanded', 'true');
+    input.focus();
+    input.select();
+    load();
+    render();
+  }
+  dialog.addEventListener('close', () => {
+    document.documentElement.classList.remove('search-open');
+    for (const b of buttons) b.setAttribute('aria-expanded', 'false');
+    // A search closed on purpose is not reopened by going back to this page.
+    if (history.state?.rgSearch !== undefined) history.replaceState({ ...history.state, rgSearch: undefined }, '');
+  });
+  dialog.querySelector('.rg-search-close')!.addEventListener('click', () => dialog.close());
+  // A click on the dim backdrop, outside the panel, closes it.
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+
+  for (const b of buttons) {
+    b.hidden = false;
+    b.addEventListener('click', () => open());
+    // Fetch the index as soon as someone looks like they will search.
+    b.addEventListener('pointerenter', () => load(), { once: true });
+  }
+  document.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement;
+    const typing = t.closest('input, textarea, select, [contenteditable]');
+    if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
+      e.preventDefault();
+      if (dialog.open && e.key === 'k') dialog.close();
+      else open();
+    }
+  });
+
+  input.addEventListener('input', render);
+  start.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-q]');
+    if (b) open(b.dataset.q);
+  });
+  results.addEventListener('click', (e) => {
+    const more = (e.target as HTMLElement).closest<HTMLButtonElement>('.rg-search-more');
+    if (more) {
+      opened.add(more.dataset.kind!);
+      const kind = more.dataset.kind!;
+      render();
+      // Keep the place: the first of the newly shown results takes the focus.
+      results.querySelectorAll<HTMLAnchorElement>(`#rg-sg-${kind} + ul .rg-hit`)[5]?.focus();
+      return;
+    }
+    if ((e.target as HTMLElement).closest('.rg-hit')) remember();
+  });
+
+  // Going to a result: the search is kept with this page's place in history, so that Back reopens it.
+  const remember = () => history.replaceState({ ...history.state, rgSearch: input.value }, '');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const first = results.querySelector<HTMLAnchorElement>('.rg-hit');
+    if (!first) return;
+    remember();
+    location.href = first.href;
+  });
+  window.addEventListener('pageshow', () => {
+    const q = history.state?.rgSearch;
+    if (typeof q === 'string' && q && !dialog.open) open(q);
+  });
+
+  // Arrow keys: down from the box into the results, up and down through them, up from the first back to the box.
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const hits = [...results.querySelectorAll<HTMLAnchorElement>('.rg-hit')];
+    if (!hits.length) return;
+    const at = hits.indexOf(document.activeElement as HTMLAnchorElement);
+    e.preventDefault();
+    if (e.key === 'ArrowDown') (at < 0 ? hits[0] : hits[Math.min(at + 1, hits.length - 1)]).focus();
+    else if (at <= 0) input.focus();
+    else hits[at - 1].focus();
+  });
+  // Typing while a result has the focus goes on in the box.
+  results.addEventListener('keydown', (e) => {
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) input.focus();
+  });
+  // On a phone, scrolling the results puts the keyboard away so that more of them show.
+  body.addEventListener('touchmove', () => { if (document.activeElement === input) input.blur(); }, { passive: true });
+</script>
