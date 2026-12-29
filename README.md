@@ -83,12 +83,14 @@ Tell the family what you are making, and ask. Keep the repository private and th
 
 ## How it is put together
 
-| Layer | Folder | Rule |
+There are four layers, each built from the ones before it. Raw is never edited, and the wiki is the source of truth.
+
+| Layer | Folder | What it is |
 | --- | --- | --- |
-| What was found | `sources/captures/`, `media/files/` | Never edited; sealed by hash |
-| What it says | `sources/*.md`, `media/*.md` | Revised as the reading improves |
-| What we conclude | `wiki/` | The source of truth |
-| How it is shown | `site/` | Generated; holds no facts of its own |
+| Raw | `sources/captures/`, `media/files/` | What was found, as found: captured pages, call transcripts, scans, photographs, record images |
+| Readings | `sources/*.md`, `media/*.md` | What each raw item is and what it says: how it was read and by whom, its kind of evidence, the passages relied on |
+| Wiki | `wiki/` | What we conclude: one page per entity, each fact with its confidence and source |
+| Site | `site/` | How it is shown: profiles, tree, timeline, maps, scrapbook |
 
 `family.json` says whose wiki it is: the name, one or two sides of the family, the couple who join them, and who keeps it. The layering follows Andrej Karpathy's [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) pattern.
 
@@ -98,9 +100,11 @@ It does not import GEDCOM files, handle more than two sides, or update your copy
 
 Open an issue or a pull request on the template. Both are public: describe the problem with the sample family, and leave out real names, dates, photographs and screenshots of your own.
 
-## State
+## The sample data
 
-What the wiki holds now, counted by the check script.
+This template comes with mock data, so you can see how the wiki and its website work before you add anything. The people, places, records and pictures are all invented, and they are what [the demo](https://familywiki.samrichards.dev) shows. Setting it up for your family clears them away, and this list then counts your own pages.
+
+What the sample holds:
 
 <!-- state: written by `python3 tools/check.py --index`; do not edit by hand -->
 - **16 people** over 5 generations, the earliest born in 1855; 3 are living.
